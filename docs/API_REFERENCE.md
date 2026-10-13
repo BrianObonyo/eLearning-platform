@@ -7,13 +7,25 @@ Every field name below is taken directly from the serializers in the
 codebase, not written from memory — if something changes in the code,
 update it here too.
 
+## Interactive API documentation
+
+When running Django with `DEBUG=True`, open `/api/docs/` for Swagger UI,
+`/api/redoc/` for ReDoc, or fetch the OpenAPI schema at `/api/schema/`.
+These documentation routes are disabled when `DEBUG=False`; the normal API
+routes and authentication behavior are unchanged.
+
+The schema is generated from DRF serializers and explicit view metadata.
+Run `python manage.py spectacular --validate` after API changes to check it;
+the hand-maintained reference remains the source for usage guidance and
+behavioral details that are not expressed by an OpenAPI schema.
+
 ## Conventions used throughout this doc
 
 - 🔒 = requires `Authorization: Bearer <access_token>` header
 - Role column shows who can call it: **Any** (any logged-in user),
   **Student**, **Instructor**, **Admin**, or a combination
 - Request/response bodies are JSON unless noted
-- All list endpoints support standard DRF pagination unless noted
+- List endpoints currently return plain JSON arrays; pagination is not configured.
 
 ---
 
@@ -117,15 +129,35 @@ does **not** consume the link).
 Public. Exchange a refresh token for a new access token.
 
 Request: `{ "refresh": "<refresh_token>" }`
-Response: `{ "access": "<new_access_token>" }`
+With refresh rotation enabled, response: `{ "access": "<new_access_token>", "refresh": "<new_refresh_token>" }`.
+Persist both returned tokens; the submitted refresh token is blacklisted.
 
-### `GET /api/auth/me/` 🔒 — Any
-Returns the logged-in user.
+### `POST /api/auth/logout/` 🔒 — Any
+Revokes the submitted refresh token. Send `{ "refresh": "<refresh_token>" }`
+with the access-token bearer header, then clear the local session. A successful
+logout returns an empty response.
+
+### `GET /api/auth/me/` and `PATCH /api/auth/me/` 🔒 — Any
+Returns the logged-in user. A partial update may change `bio`,
+`leaderboard_opt_in`, and (using multipart form data) `profile_photo`.
+The registered name, email, username, and role are read-only.
 
 Response:
 ```json
-{ "id": 4, "username": "bkimani", "email": "...", "first_name": "Brian", "last_name": "Kimani", "role": "student" }
+{
+  "id": 4, "username": "bkimani", "email": "...",
+  "first_name": "Brian", "last_name": "Kimani", "role": "student",
+  "bio": "", "profile_photo": "/auth/me/profile-photo/?v=...",
+  "leaderboard_opt_in": false
+}
 ```
+
+Profile photos are limited to 5 MB and private to the authenticated account.
+Fetch the returned `profile_photo` API path with the bearer token; profile image
+files are not served from public media URLs.
+
+### `GET /api/auth/me/profile-photo/` 🔒 — Owner
+Returns the signed-in user's profile image with private, no-store caching.
 
 ---
 
@@ -223,19 +255,30 @@ Lesson resource attachments currently support validated PDF uploads, up to
 50 MB, through `/api/lesson-attachments/`; downloads are authenticated and
 respect the same course/module permissions.
 
-### `GET /api/activities/?lesson={id}` 🔒 — Any (filtered for students, see below)
+### `GET /api/activities/?lesson={id}&activity_type={type}` 🔒 — Any (filtered for students, see below)
 ```json
 [{
   "id": 20, "lesson": 12, "activity_type": "exercise", "title": "Sum two numbers",
   "instructions": "...", "max_score": 100, "max_attempts": 1, "deadline": null,
-  "is_required": true, "starter_code": "function sum(a, b) {}", "test_cases": [{"input": "2 3", "expected_output": "5", "public": true}]
+  "is_required": true, "language": "javascript", "starter_code": "function sum(a, b) {}", "test_cases": [{"input": "2 3", "expected_output": "5", "public": true}]
 }]
 ```
 `activity_type` is one of: `exercise`, `lab`, `quiz`, `assignment`.
-Activities support score, pass threshold, attempt count, required-for-module
-completion, instructions, and optional deadline fields. Assignment/lab work is
-submitted at `/api/submissions/` and graded through
-`PATCH /api/submissions/{id}/grade/`.
+The optional `activity_type` query parameter filters the response; an
+unsupported value returns `400`.
+Student lesson and activity responses include `completion_status` with
+`completed`, `not_completed`, or `overdue`. A passing activity completion
+takes precedence over its deadline; overdue activities remain incomplete
+until the progress service records completion. This field is not returned to
+instructors or admins.
+Code activities (`exercise` and `lab`) use the persisted `language` setting:
+`javascript`, `python`, `c`, `cpp`, `java`, or `html`; run-tests requests must match it.
+JavaScript, Python, C, C++, and Java activities use the CodeMirror editor and isolated code runner.
+HTML activities use CodeMirror with a restricted in-page preview and do not support
+automated runner tests. Activities also support score,
+pass threshold, attempt count, required-for-module completion, instructions,
+and optional deadline fields. Submitted code and assignment work use
+`/api/submissions/` and are graded through `PATCH /api/submissions/{id}/grade/`.
 
 ### `POST /api/activities/` 🔒 — Instructor/Admin
 
@@ -249,10 +292,37 @@ with `?course={id}` to see everyone enrolled in a course they teach.
 
 ### `POST /api/enrollments/` 🔒 — Student only
 ```json
-{ "course": 1 }
+{ "course": 1, "learning_mode": "self_paced" }
 ```
-`student` is set automatically. A non-student calling this gets a `400`
-validation error, not silently ignored.
+`learning_mode` is `self_paced` or `instructor_led` and defaults to
+`self_paced` for existing clients and historical enrollments. The student
+chooses the mode at enrollment; module unlocking remains automatic in either
+mode. `student` is set automatically.
+
+### `DELETE /api/enrollments/{id}/` 🔒 — Student only
+Students may unenroll only from their own courses. This revokes course access
+but preserves submissions, grades, quiz attempts, and progress records.
+
+### `GET /api/live-sessions/` 🔒 — Student, instructor, or admin
+Students see upcoming sessions only for courses where they selected
+`instructor_led`; instructors see sessions for their own courses. Optional
+`?course={id}` narrows the results within that permission scope.
+
+### `POST /api/live-sessions/` 🔒 — Instructor or admin
+```json
+{
+  "course": 1,
+  "title": "Weekly workshop",
+  "starts_at": "2026-10-10T16:00:00+03:00",
+  "meeting_url": "https://meet.example.com/workshop"
+}
+```
+Sessions require a future start time and an HTTPS meeting link. Instructors
+may only manage sessions for courses they teach. While a student is signed in,
+the dashboard checks for due reminders every five minutes; instructor-led
+students receive idempotent in-app notifications when a session is within
+24 hours and again within one hour. Opening the session notification links to
+the course page, where the meeting link is available.
 
 ---
 
@@ -291,8 +361,56 @@ milestones; verified video watch progress and newly completed activities count
 as study days. Repeated events do not duplicate awards or activity-day records.
 
 ### `GET /api/engagement/me/` 🔒 — Student
-Returns current/longest streaks, the active achievement catalog with `earned_at`
-set only for awards earned by this student, and the student's certificate history.
+Returns current/longest streaks, the active achievement catalog, and the
+student's certificate history. Each achievement includes its database-managed
+`name`, `description`, and `category`, plus `metric`, `threshold`, `progress`,
+`progress_percent`, and `earned_at` (null until earned). Progress is calculated
+from the student's completed activities, completed enrolled courses, or current
+study streak, depending on the achievement metric. The catalog definitions can
+be managed in Django Admin under **Engagement → Achievements**.
+The response also includes `xp`, `next_reward_at`, `xp_to_next_reward`,
+`reward_progress_percent`, and `activity_days` (ISO dates from the last year).
+XP is calculated from persisted progress: 10 points per completed activity and
+100 per course with an issued certificate. Reward milestones currently occur
+every 250 XP.
+
+### `GET /api/engagement/leaderboard/?scope={personal|team|organization}` 🔒 — Student
+Returns the signed-in student's XP and an available leaderboard scope.
+Team and organization assignments are managed by admins under
+**Engagement → Team memberships**. Shared team/organization rows include only
+students who opted in through profile settings; opt-in defaults to false.
+
+## Community and student tools
+
+### `GET /api/community/bookmarks/` 🔒 — Student
+Lists the caller's bookmarks for unlocked lessons in their enrolled courses.
+
+### `POST /api/community/bookmarks/` 🔒 — Student
+```json
+{ "lesson": 12 }
+```
+Creates a bookmark for an accessible lesson. Repeating the request is
+idempotent and returns the existing bookmark.
+
+### `DELETE /api/community/bookmarks/{id}/` 🔒 — Owner
+Removes the caller's bookmark; another student's bookmark IDs return `404`.
+
+### `GET /api/community/discussions/?course={id}` 🔒 — Enrolled Student / Course Instructor / Admin
+Lists course threads and their replies, scoped to the caller's accessible
+courses.
+
+### `POST /api/community/discussions/` 🔒 — Enrolled Student / Course Instructor / Admin
+```json
+{ "course": 1, "title": "Question about module one", "body": "..." }
+```
+A student must be enrolled in the course. Instructors may post only in courses
+they teach.
+
+### `POST /api/community/discussions/{id}/replies/` 🔒 — Thread participant
+```json
+{ "body": "..." }
+```
+Creates a reply on a thread visible to the authenticated user.
 
 ### `GET /api/engagement/notifications/` 🔒 — Any
 Returns the caller's 30 most recent notifications and their total `unread_count`.
@@ -314,8 +432,9 @@ Lists certificate and revocation history for an authorized course. Admins may om
 { "course_id": 1, "student_id": 4 }
 ```
 The learner must be enrolled and every module must be complete. Course completion
-also issues a certificate automatically. Reissuing after revocation creates a new
-certificate number and retains the revoked record.
+also issues a certificate automatically. The completion timestamp is saved with
+the certificate so its printed date remains stable if course content later changes.
+Reissuing after revocation creates a new certificate number and retains the revoked record.
 
 ### `GET /api/engagement/certificates/{certificate_number}/` 🔒
 Returns certificate status and audit fields to its student, the course instructor,
@@ -323,7 +442,16 @@ or an admin.
 
 ### `GET /api/engagement/certificates/{certificate_number}/download/` 🔒
 Downloads a generated PDF. Only issued certificates can be downloaded; revoked
-certificates remain viewable in the audit history.
+certificates remain viewable in the audit history. The PDF is landscape A4 with
+Optimum LMS branding, the learner/course completion date, instructor signature,
+and a QR code that links to public certificate verification.
+
+### `GET /api/engagement/certificates/{certificate_number}/verify/`
+Public, read-only verification endpoint used by the certificate QR code. Returns
+the certificate ID, learner name, course title, completion date, issue time, and
+whether the certificate is currently valid. It does not expose account IDs or
+revocation notes. The frontend displays the verification result at
+`/verify/{certificate_number}`.
 
 ### `POST /api/engagement/certificates/{certificate_number}/revoke/` 🔒 — Owning Instructor/Admin
 ```json
@@ -418,6 +546,17 @@ subsequent correct attempt (within `max_attempts`) does.
 Same module-lock and attempt-limit checks as submissions, enforced the
 same way.
 
+### `GET /api/quiz-questions/?quiz={id}` 🔒 — Instructor/Admin
+Lists the quiz's questions, including `correct_choice_index` for authoring.
+Students cannot call this endpoint. Question CRUD is available to the owning
+instructor/admin; fields are `quiz`, `text`, `marks`, `choices`, and
+`correct_choice_index`.
+
+### `GET /api/quiz-attempts/?quiz={id}&student={id}` 🔒 — Any
+Read-only attempt history. Students are always scoped to their own attempts;
+instructors see only attempts in courses they teach; admins can see all.
+Optional `quiz` and `student` filters narrow that visibility.
+
 ---
 
 ## Code execution
@@ -427,7 +566,7 @@ A defensive client for an **isolated runner** (`SANDBOX_URL`, reference implemen
 (`X-Sandbox-Token` ← `SANDBOX_TOKEN`) and the runner's port is never published. If the runner is
 unreachable the endpoints return a generic `503` (internal details are logged, not returned).
 
-Limits enforced here: languages `python` / `javascript` only; code ≤ 20,000 chars; stdin ≤ 10,000;
+Limits enforced here: languages `python`, `javascript`, `c`, `cpp`, and `java`; code ≤ 20,000 chars; stdin ≤ 10,000;
 output truncated to 10,000 chars; **30 runs/minute per user**; only `{language, code, stdin}` are
 forwarded (a client cannot pass timeouts, memory limits or flags). The runner itself enforces CPU,
 wall-clock, memory, process and output limits — see `sandbox/README.md` for what is and isn't verified.
@@ -529,6 +668,54 @@ days. See `backend/README.md` for the scaling caveat on this query.
   "active_enrollments": 340, "pending_submissions": 22
 }
 ```
+
+---
+
+## Adaptive sequencing and instructor risk
+
+### `GET /api/sequencing/me/` 🔒 — Any authenticated user
+Returns a `recommendations` array with one item per enrolled course that has
+an active, unlocked module. Each item includes `course_id`, `course_title`,
+`current_module`, `current_module_mastery` (0–100 or `null`), `pace`
+(`reinforce`, `steady`, or `accelerate`), `recommendation`, and
+`mastery_by_module`. Recommendation actions include `review`, `continue`,
+`practice_first`, and `advance`. These suggestions do not override the
+server-enforced module access rules.
+
+### `GET /api/risk/cohort/` 🔒 — Instructor/Admin
+Scores enrolled students in courses the instructor teaches; admins receive
+the whole platform cohort. Response:
+```json
+{
+  "scored": [{
+    "student_id": 4, "course_id": 1, "student_name": "Brian Kimani",
+    "course_title": "Database Course", "student_health_score": 80,
+    "risk_level": "low", "risk_probability": 0.1,
+    "top_factors": ["Recent average score is strong"],
+    "recommended_action": "On track — no action needed."
+  }],
+  "skipped_insufficient_history": []
+}
+```
+Students need at least three weekly performance snapshots to be scored.
+Those with insufficient history appear in `skipped_insufficient_history`.
+`503` means the optional model is unavailable. The model is trained on
+synthetic data at present: treat these scores as an instructor prompt, not
+as an authoritative academic decision.
+
+### `GET /api/risk/student/{student_id}/course/{course_id}/` 🔒 — Instructor/Admin
+Returns one student's risk card with `student_id`, `course_id`,
+`student_health_score`, `risk_level`, `risk_probability`, `top_factors`,
+and `recommended_action`. Instructors may request only students enrolled in
+their own courses. A `204` response means there is not enough history yet;
+render it as "not scored" and do not attempt to parse a response body.
+
+### `GET /api/allocation/recommendations/` 🔒 — Admin only
+Returns `{ "average_instructor_load", "instructor_loads", "course_metrics", "recommendations" }`.
+Recommendations are transparent workload heuristics, with `type` values
+such as `single_course_overload`, `backlog`, and `rebalance`; each includes
+priority, a human-readable reason, and supporting metrics. This endpoint is
+read-only and does not reassign courses or instructors.
 
 ---
 

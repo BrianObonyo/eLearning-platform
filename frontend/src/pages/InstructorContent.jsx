@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { LayoutDashboard, BookOpen, FileCheck, Users, Upload, Plus, FileText, ChevronUp, ChevronDown, Trash2, Eye, CirclePlus } from 'lucide-react'
+import { LayoutDashboard, BookOpen, FileCheck, Users, Upload, Plus, FileText, ChevronUp, ChevronDown, Trash2, Eye, CirclePlus, CalendarDays } from 'lucide-react'
 import LessonVideo from '../components/LessonVideo.jsx'
 import DashboardLayout from '../components/DashboardLayout.jsx'
-import { api } from '../lib/api.js'
+import ExpandableList from '../components/ExpandableList.jsx'
+import { api, mediaUrl } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 
 const navItems = [
@@ -15,6 +17,8 @@ const navItems = [
 
 export default function InstructorContent() {
   const { auth } = useAuth()
+  const [searchParams] = useSearchParams()
+  const requestedCourseId = searchParams.get('course')
 
   const [courses, setCourses] = useState([])
   const [coursesLoading, setCoursesLoading] = useState(true)
@@ -22,6 +26,8 @@ export default function InstructorContent() {
   const [courseId, setCourseId] = useState('')
   const [newCourse, setNewCourse] = useState({ title: '', description: '' })
   const [courseEdit, setCourseEdit] = useState({ title: '', description: '' })
+  const [liveSessions, setLiveSessions] = useState([])
+  const [newLiveSession, setNewLiveSession] = useState({ title: '', starts_at: '', meeting_url: '' })
   const [thumbnailFile, setThumbnailFile] = useState(null)
   const [courseCoverFile, setCourseCoverFile] = useState(null)
   const [thumbnailPreview, setThumbnailPreview] = useState('')
@@ -38,7 +44,7 @@ export default function InstructorContent() {
   const [attachments, setAttachments] = useState([])
   const [pdfTitle, setPdfTitle] = useState('')
   const [pdfFile, setPdfFile] = useState(null)
-  const [activityDraft, setActivityDraft] = useState({ activity_type: 'assignment', title: '', instructions: '', max_score: 100, max_attempts: 1, pass_percentage: 50, is_required: true, deadline: '', starter_code: '', test_cases: '[]' })
+  const [activityDraft, setActivityDraft] = useState({ activity_type: 'assignment', title: '', instructions: '', max_score: 100, max_attempts: 1, pass_percentage: 50, is_required: true, deadline: '', language: 'javascript', starter_code: '', test_cases: '[]' })
   const [quizDraft, setQuizDraft] = useState({ title: '', instructions: '', time_limit_minutes: 30, pass_mark_percentage: 70, max_attempts: 1, is_required: true })
   const [quizQuestions, setQuizQuestions] = useState([{ text: '', marks: 1, choice_a: '', choice_b: '', correct_choice_index: 0 }])
 
@@ -46,6 +52,7 @@ export default function InstructorContent() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [videoUrl, setVideoUrl] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -53,7 +60,35 @@ export default function InstructorContent() {
       .then(([dashboard, allCourses]) => {
         if (cancelled) return
         const visibleIds = new Set((dashboard.my_courses || []).map((course) => course.id))
-        setCourses(allCourses.filter((course) => visibleIds.has(course.id)))
+        const instructorCourses = allCourses.filter((course) => visibleIds.has(course.id))
+        setCourses(instructorCourses)
+        const requestedCourse = instructorCourses.find((course) => String(course.id) === requestedCourseId)
+        if (requestedCourse) {
+          setCourseId(requestedCourseId)
+          setCourseEdit({ title: requestedCourse.title || '', description: requestedCourse.description || '' })
+          setModuleId('')
+          setModules([])
+          setLessonId('')
+          setLessons([])
+          setVideoUrl('')
+          setAttachments([])
+          setLiveSessions([])
+          Promise.all([
+            api.get(`/courses/${requestedCourseId}/`),
+            api.get(`/modules/?course=${requestedCourseId}`),
+            api.get(`/live-sessions/?course=${requestedCourseId}`),
+          ])
+            .then(([detail, rows, sessions]) => {
+              if (cancelled) return
+              setCourses((items) => items.map((item) => item.id === detail.id ? detail : item))
+              setCourseEdit({ title: detail.title, description: detail.description || '' })
+              setModules(rows)
+              setLiveSessions(sessions)
+            })
+            .catch((err) => {
+              if (!cancelled) setError(err.message)
+            })
+        }
       })
       .catch((err) => {
         if (!cancelled) setError(`Unable to load your courses: ${err.message}`)
@@ -62,7 +97,7 @@ export default function InstructorContent() {
         if (!cancelled) setCoursesLoading(false)
       })
     return () => { cancelled = true }
-  }, [courseListReload])
+  }, [courseListReload, requestedCourseId])
 
   // Selecting a course/module/lesson is always a direct user action (a
   // <select> onChange or a list item onClick below), never a prop changing
@@ -77,14 +112,20 @@ export default function InstructorContent() {
     setLessons([])
     setVideoUrl('')
     setAttachments([])
+    setLiveSessions([])
     if (!id) return
     const course = courses.find((item) => String(item.id) === String(id))
     setCourseEdit({ title: course?.title || '', description: course?.description || '' })
-    Promise.all([api.get(`/courses/${id}/`), api.get(`/modules/?course=${id}`)])
-      .then(([detail, rows]) => {
+    Promise.all([
+      api.get(`/courses/${id}/`),
+      api.get(`/modules/?course=${id}`),
+      api.get(`/live-sessions/?course=${id}`),
+    ])
+      .then(([detail, rows, sessions]) => {
         setCourses((items) => items.map((item) => item.id === detail.id ? detail : item))
         setCourseEdit({ title: detail.title, description: detail.description || '' })
         setModules(rows)
+        setLiveSessions(sessions)
       })
       .catch((err) => setError(err.message))
   }
@@ -107,7 +148,6 @@ export default function InstructorContent() {
     setNewLesson((current) => ({ ...current, title: lesson.title, video_url: lesson.video_url || '', tutorial_content: lesson.tutorial_content || '' }))
   }
 
-  const [videoUrl, setVideoUrl] = useState('')
   const selectedLesson = lessons.find((l) => String(l.id) === String(lessonId))
 
   useEffect(() => {
@@ -203,6 +243,43 @@ export default function InstructorContent() {
       const updated = await api.post(`/courses/${courseId}/${action}/`)
       setCourses((items) => items.map((item) => item.id === updated.id ? updated : item))
       flash(action === 'publish' ? 'Course published.' : 'Changes saved as draft.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleAddLiveSession(event) {
+    event.preventDefault()
+    if (!courseId || !newLiveSession.title.trim() || !newLiveSession.starts_at || !newLiveSession.meeting_url.trim()) return
+    setBusy(true)
+    try {
+      const created = await api.post('/live-sessions/', {
+        course: Number(courseId),
+        title: newLiveSession.title.trim(),
+        starts_at: new Date(newLiveSession.starts_at).toISOString(),
+        meeting_url: newLiveSession.meeting_url.trim(),
+      })
+      setLiveSessions((current) => [...current, created].sort(
+        (left, right) => new Date(left.starts_at) - new Date(right.starts_at),
+      ))
+      setNewLiveSession({ title: '', starts_at: '', meeting_url: '' })
+      flash('Live session scheduled. Enrolled instructor-led students will receive reminders.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDeleteLiveSession(session) {
+    if (!window.confirm(`Cancel “${session.title}”?`)) return
+    setBusy(true)
+    try {
+      await api.del(`/live-sessions/${session.id}/`)
+      setLiveSessions((current) => current.filter((item) => item.id !== session.id))
+      flash('Live session cancelled.')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -419,13 +496,15 @@ export default function InstructorContent() {
   async function handleCreateActivity(e) {
     e.preventDefault()
     if (!lessonId || !activityDraft.title.trim()) return
-    let testCases
-    try {
-      testCases = JSON.parse(activityDraft.test_cases || '[]')
-      if (!Array.isArray(testCases)) throw new Error('Test cases must be a JSON array.')
-    } catch {
-      setError('Test cases must be valid JSON in an array.')
-      return
+    let testCases = null
+    if (activityDraft.language !== 'html') {
+      try {
+        testCases = JSON.parse(activityDraft.test_cases || '[]')
+        if (!Array.isArray(testCases)) throw new Error('Test cases must be a JSON array.')
+      } catch {
+        setError('Test cases must be valid JSON in an array.')
+        return
+      }
     }
     setBusy(true)
     try {
@@ -575,9 +654,9 @@ export default function InstructorContent() {
               </div>
               <span className="text-xs text-text-muted">{courses.length} course{courses.length === 1 ? '' : 's'}</span>
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {courses.map((course) => {
-                const image = course.thumbnail_url || (course.thumbnail ? `http://localhost:8000/${course.thumbnail}` : null)
+            <ExpandableList items={courses} label="courses" listClassName="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {(course) => {
+                const image = mediaUrl(course.thumbnail_url || course.thumbnail)
                 return (
                   <article key={course.id} className={`overflow-hidden rounded-xl border bg-slate-50 ${String(courseId) === String(course.id) ? 'border-blue-500 ring-2 ring-blue-100' : 'border-line'}`}>
                     <div className="h-28 w-full overflow-hidden bg-slate-100">
@@ -603,8 +682,8 @@ export default function InstructorContent() {
                     </div>
                   </article>
                 )
-              })}
-            </div>
+              }}
+            </ExpandableList>
           </div>
         )}
 
@@ -717,15 +796,100 @@ export default function InstructorContent() {
         )}
 
         {courseId && (
+          <section className="rounded-2xl border border-blue-200 bg-paper p-6" aria-labelledby="instructor-sessions-heading">
+            <div className="flex items-start gap-3">
+              <span className="rounded-xl bg-blue-100 p-2 text-blue-800">
+                <CalendarDays size={20} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 id="instructor-sessions-heading" className="font-semibold text-ink">Live sessions</h3>
+                <p className="mt-1 text-sm text-text-muted">
+                  Schedule sessions for students who choose instructor-led learning. They receive in-app reminders 24 hours and 1 hour before.
+                </p>
+                <form onSubmit={handleAddLiveSession} className="mt-4 grid gap-3 md:grid-cols-3">
+                  <label className="grid gap-1 text-sm font-medium text-ink">
+                    Session title
+                    <input
+                      required
+                      maxLength={200}
+                      value={newLiveSession.title}
+                      onChange={(event) => setNewLiveSession((current) => ({ ...current, title: event.target.value }))}
+                      placeholder="e.g. Weekly question and answer"
+                      className="rounded-md border border-line bg-paper px-3 py-2"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-ink">
+                    Date and time
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newLiveSession.starts_at}
+                      onChange={(event) => setNewLiveSession((current) => ({ ...current, starts_at: event.target.value }))}
+                      className="rounded-md border border-line bg-paper px-3 py-2"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-ink">
+                    Secure meeting link
+                    <input
+                      type="url"
+                      required
+                      value={newLiveSession.meeting_url}
+                      onChange={(event) => setNewLiveSession((current) => ({ ...current, meeting_url: event.target.value }))}
+                      placeholder="https://..."
+                      className="rounded-md border border-line bg-paper px-3 py-2"
+                    />
+                  </label>
+                  <div className="md:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={busy || !newLiveSession.title.trim() || !newLiveSession.starts_at || !newLiveSession.meeting_url.trim()}
+                      className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+                    >
+                      <Plus size={16} aria-hidden="true" /> Schedule session
+                    </button>
+                  </div>
+                </form>
+                {liveSessions.length ? (
+                  <ul className="mt-4 space-y-2">
+                    {liveSessions.map((session) => (
+                      <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel/50 p-3">
+                        <div>
+                          <p className="text-sm font-semibold text-ink">{session.title}</p>
+                          <p className="mt-1 text-xs text-text-muted">
+                            {new Date(session.starts_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDeleteLiveSession(session)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                        >
+                          <Trash2 size={15} aria-hidden="true" /> Cancel
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-sm text-text-muted" role="status">No live sessions scheduled for this course.</p>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {courseId && (
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Step 2: modules */}
             <div className="rounded-2xl border border-line bg-paper p-6">
               <h3 className="font-semibold text-ink">Modules</h3>
               <p className="mt-1 text-sm text-text-muted">Add a module, then select it to create lessons and videos.</p>
 
-              <div className="mt-4 space-y-2">
-                {modules.map((m, index) => (
-                  <div key={m.id} className="flex items-center gap-1">
+              <div className="mt-4">
+                {modules.length ? (
+                  <ExpandableList items={modules} label="modules" listClassName="space-y-2">
+                    {(m, index) => (
+                      <div key={m.id} className="flex items-center gap-1">
                     <button type="button" onClick={() => handleSelectModule(String(m.id))} className={`min-w-0 flex-1 rounded-md border px-3 py-2 text-left text-sm ${String(moduleId) === String(m.id) ? 'border-coral bg-coral-tint text-coral-dim' : 'border-line text-ink hover:border-text-dim'}`}>
                       {m.order}. {m.title}
                     </button>
@@ -733,8 +897,9 @@ export default function InstructorContent() {
                     <button type="button" aria-label={`Move ${m.title} down`} title="Move down" disabled={busy || index === modules.length - 1} onClick={() => moveItem('module', index, 1)} className="rounded border border-line p-2 text-ink disabled:opacity-35"><ChevronDown size={15} /></button>
                     <button type="button" aria-label={`Delete ${m.title}`} title="Delete module" disabled={busy} onClick={() => deleteModule(m)} className="rounded border border-rose-200 p-2 text-rose-700 disabled:opacity-35"><Trash2 size={15} /></button>
                   </div>
-                ))}
-                {modules.length === 0 && <p className="text-sm text-text-muted">No modules yet. Add the first module to start the course outline.</p>}
+                    )}
+                  </ExpandableList>
+                ) : <p className="text-sm text-text-muted" role="status">No modules yet. Add the first module to start the course outline.</p>}
               </div>
 
               <form onSubmit={handleAddModule} className="mt-4 flex gap-2 border-t border-line pt-4">
@@ -758,9 +923,11 @@ export default function InstructorContent() {
               <div className="rounded-2xl border border-line bg-paper p-6">
                 <h3 className="font-semibold text-ink">Lessons</h3>
 
-                <div className="mt-4 space-y-2">
-                  {lessons.map((l, index) => (
-                    <div key={l.id} className="flex items-center gap-1">
+                <div className="mt-4">
+                  {lessons.length ? (
+                    <ExpandableList items={lessons} label="lessons" listClassName="space-y-2">
+                      {(l, index) => (
+                        <div key={l.id} className="flex items-center gap-1">
                       <button type="button" onClick={() => handleSelectLesson(l)} className={`min-w-0 flex-1 rounded-md border px-3 py-2 text-left text-sm ${String(lessonId) === String(l.id) ? 'border-coral bg-coral-tint text-coral-dim' : 'border-line text-ink hover:border-text-dim'}`}>
                         {l.order}. {l.title}
                       </button>
@@ -768,8 +935,9 @@ export default function InstructorContent() {
                       <button type="button" aria-label={`Move ${l.title} down`} title="Move down" disabled={busy || index === lessons.length - 1} onClick={() => moveItem('lesson', index, 1)} className="rounded border border-line p-2 text-ink disabled:opacity-35"><ChevronDown size={15} /></button>
                       <button type="button" aria-label={`Delete ${l.title}`} title="Delete lesson" disabled={busy} onClick={() => deleteLesson(l)} className="rounded border border-rose-200 p-2 text-rose-700 disabled:opacity-35"><Trash2 size={15} /></button>
                     </div>
-                  ))}
-                  {lessons.length === 0 && <p className="text-sm text-text-muted">No lessons yet.</p>}
+                      )}
+                    </ExpandableList>
+                  ) : <p className="text-sm text-text-muted" role="status">No lessons yet.</p>}
                 </div>
 
                 <form onSubmit={handleAddLesson} className="mt-4 space-y-2 border-t border-line pt-4">
@@ -939,8 +1107,22 @@ export default function InstructorContent() {
                 </div>
                 <textarea rows={3} value={activityDraft.instructions} onChange={(event) => setActivityDraft({ ...activityDraft, instructions: event.target.value })} placeholder="Student instructions" className="w-full rounded border border-line bg-paper px-2 py-2 text-sm text-ink" />
                 {(activityDraft.activity_type === 'lab' || activityDraft.activity_type === 'exercise') && <>
+                  <label className="grid max-w-xs gap-1 text-xs font-medium text-text-muted">Code language
+                    <select value={activityDraft.language} onChange={(event) => setActivityDraft({ ...activityDraft, language: event.target.value })} className="rounded border border-line bg-paper px-2 py-2 text-sm text-ink">
+                      <option value="javascript">JavaScript</option>
+                      <option value="python">Python</option>
+                      <option value="c">C</option>
+                      <option value="cpp">C++</option>
+                      <option value="java">Java</option>
+                      <option value="html">HTML</option>
+                    </select>
+                  </label>
                   <textarea rows={3} value={activityDraft.starter_code} onChange={(event) => setActivityDraft({ ...activityDraft, starter_code: event.target.value })} placeholder="Starter code (optional)" className="w-full rounded border border-line bg-paper px-2 py-2 font-mono text-sm text-ink" />
-                  <textarea rows={3} value={activityDraft.test_cases} onChange={(event) => setActivityDraft({ ...activityDraft, test_cases: event.target.value })} aria-label="Test cases JSON" placeholder={'Test cases JSON, e.g. [{"input":"1","expected_output":"1","public":true}]'} className="w-full rounded border border-line bg-paper px-2 py-2 font-mono text-xs text-ink" />
+                  {activityDraft.language === 'html' ? (
+                    <p className="text-xs text-text-muted">HTML activities use a restricted browser preview and do not support runner test cases.</p>
+                  ) : (
+                    <textarea rows={3} value={activityDraft.test_cases} onChange={(event) => setActivityDraft({ ...activityDraft, test_cases: event.target.value })} aria-label="Test cases JSON" placeholder={'Test cases JSON, e.g. [{"input":"1","expected_output":"1","public":true}]'} className="w-full rounded border border-line bg-paper px-2 py-2 font-mono text-xs text-ink" />
+                  )}
                 </>}
                 <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={activityDraft.is_required} onChange={(event) => setActivityDraft({ ...activityDraft, is_required: event.target.checked })} /> Required for module completion</label>
                 <button type="submit" disabled={busy || !activityDraft.title.trim()} className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"><Plus size={15} /> Add activity</button>

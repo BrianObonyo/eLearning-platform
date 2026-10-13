@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link, useParams } from 'react-router-dom'
 import {
-  LayoutDashboard, BookOpen, GraduationCap, FileText, Play, Send,
-  CircleCheckBig, Upload, ChevronLeft, ChevronRight,
+  LayoutDashboard, BookOpen, GraduationCap, FileText, Upload, ChevronLeft, ChevronRight, BookmarkCheck, BookmarkPlus,
 } from 'lucide-react'
 import LessonVideo from '../components/LessonVideo.jsx'
 import { ACCEPT, MAX_UPLOAD_MB, checkUpload } from '../lib/uploadRules.js'
 import DashboardLayout from '../components/DashboardLayout.jsx'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
+
+const CodeActivityEditor = lazy(() => import('../components/CodeActivityEditor.jsx'))
 
 const navItems = [
   { to: '/dashboard/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -25,6 +26,11 @@ export default function LessonView() {
   const [module, setModule] = useState(null)
   const [moduleLessons, setModuleLessons] = useState([])
   const [error, setError] = useState('')
+  const [bookmarkState, setBookmarkState] = useState({ lessonId: null, saved: false, loading: false, error: '' })
+  const bookmarkMatchesLesson = String(bookmarkState.lessonId) === String(lessonId)
+  const bookmarkSaved = bookmarkMatchesLesson && bookmarkState.saved
+  const bookmarkLoading = bookmarkMatchesLesson && bookmarkState.loading
+  const bookmarkError = bookmarkMatchesLesson ? bookmarkState.error : ''
 
   async function fetchLessonContext(id) {
     const currentLesson = await api.get(`/lessons/${id}/`)
@@ -49,6 +55,23 @@ export default function LessonView() {
       applyLessonContext(await fetchLessonContext(lessonId))
     } catch (err) {
       setError(err.message || 'Unable to load this lesson.')
+    }
+  }
+
+  async function saveBookmark() {
+    if (!lesson) return
+    const targetLessonId = String(lesson.id)
+    setBookmarkState({ lessonId: targetLessonId, saved: false, loading: true, error: '' })
+    try {
+      await api.post('/community/bookmarks/', { lesson: lesson.id })
+      setBookmarkState({ lessonId: targetLessonId, saved: true, loading: false, error: '' })
+    } catch (err) {
+      setBookmarkState({
+        lessonId: targetLessonId,
+        saved: false,
+        loading: false,
+        error: err.message || 'This lesson could not be bookmarked.',
+      })
     }
   }
 
@@ -112,11 +135,25 @@ export default function LessonView() {
             )}
 
             <div>
-              <p className="text-sm text-text-muted">Lesson {lesson.order}{moduleLessons.length ? ` of ${moduleLessons.length}` : ''}</p>
-              <h2 className="mt-1 text-2xl font-bold text-ink">{lesson.title}</h2>
-              {lesson.learning_objectives && (
-                <p className="mt-2 text-sm text-text-muted">{lesson.learning_objectives}</p>
-              )}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm text-text-muted">Lesson {lesson.order}{moduleLessons.length ? ` of ${moduleLessons.length}` : ''}</p>
+                  <h2 className="mt-1 text-2xl font-bold text-ink">{lesson.title}</h2>
+                  {lesson.learning_objectives && (
+                    <p className="mt-2 text-sm text-text-muted">{lesson.learning_objectives}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={saveBookmark}
+                  disabled={bookmarkSaved || bookmarkLoading}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition disabled:cursor-default disabled:opacity-70 ${bookmarkSaved ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-blue-200 bg-white text-blue-800 hover:bg-blue-50'}`}
+                >
+                  {bookmarkSaved ? <BookmarkCheck size={16} aria-hidden="true" /> : <BookmarkPlus size={16} aria-hidden="true" />}
+                  {bookmarkLoading ? 'Saving…' : bookmarkSaved ? 'Saved' : 'Save lesson'}
+                </button>
+              </div>
+              {bookmarkError && <p className="mt-2 text-sm text-rose-700" role="alert">{bookmarkError}</p>}
             </div>
 
             {lesson.video_url && (
@@ -199,26 +236,52 @@ export default function LessonView() {
   )
 }
 
+const ACTIVITY_LABELS = {
+  exercise: 'Coding exercise',
+  lab: 'Lab',
+  quiz: 'Quiz',
+  assignment: 'Assignment',
+}
+
 function ActivityCard({ activity, onSubmitted }) {
+  const completionLabels = {
+    completed: { text: 'Completed', classes: 'bg-emerald-50 text-emerald-800' },
+    overdue: { text: 'Not completed · deadline passed', classes: 'bg-rose-50 text-rose-800' },
+    not_completed: { text: 'Not completed', classes: 'bg-slate-100 text-slate-700' },
+  }
+  const completion = completionLabels[activity.completion_status] || completionLabels.not_completed
+
   return (
     <div className="rounded-2xl border border-line bg-paper p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-medium capitalize text-text-muted">
-            {activity.activity_type}
+          <span className="rounded-full bg-panel px-2.5 py-1 text-xs font-semibold text-text-muted">
+            {ACTIVITY_LABELS[activity.activity_type] || 'Activity'}
           </span>
           <h4 className="mt-1.5 font-medium text-ink">{activity.title}</h4>
+          <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${completion.classes}`} role="status">
+            {completion.text}
+          </p>
+          {activity.deadline && (
+            <p className="mt-2 text-xs text-text-muted">
+              Deadline: {new Date(activity.deadline).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+            </p>
+          )}
         </div>
-        <span className="text-xs text-text-dim">
+        <span className="text-xs text-text-muted">
           {activity.max_attempts} attempt{activity.max_attempts === 1 ? '' : 's'} · {activity.max_score} pts
         </span>
       </div>
       {activity.instructions && <p className="mt-2 text-sm text-text-muted">{activity.instructions}</p>}
 
       <div className="mt-4">
-        {activity.activity_type === 'exercise' && <ExerciseRunner activity={activity} onSubmitted={onSubmitted} />}
-        {(activity.activity_type === 'lab' || activity.activity_type === 'assignment') && (
-          <SubmissionForm activity={activity} onSubmitted={onSubmitted} />
+        {(activity.activity_type === 'lab' || activity.activity_type === 'exercise') && (
+          <Suspense fallback={<div className="rounded-lg border border-line bg-panel p-4 text-sm text-text-muted">Loading code editor…</div>}>
+            <CodeActivityEditor key={activity.id} activity={activity} onSubmitted={onSubmitted} />
+          </Suspense>
+        )}
+        {activity.activity_type === 'assignment' && (
+          <SubmissionForm key={activity.id} activity={activity} onSubmitted={onSubmitted} />
         )}
         {activity.activity_type === 'quiz' && activity.quiz_id && (
           <Link
@@ -233,144 +296,48 @@ function ActivityCard({ activity, onSubmitted }) {
   )
 }
 
-function ExerciseRunner({ activity, onSubmitted }) {
-  const [language, setLanguage] = useState('javascript')
-  const [code, setCode] = useState(activity.starter_code || '')
-  const [output, setOutput] = useState(null)
-  const [testResults, setTestResults] = useState(null)
-  const [status, setStatus] = useState('')
-  const [isError, setIsError] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  async function handleRun() {
-    setBusy(true)
-    setOutput(null)
-    setStatus('')
-    setIsError(false)
-    try {
-      const result = await api.post('/execute/run/', { language, code })
-      setOutput(result)
-    } catch (err) {
-      setOutput({ error: err.message })
-    } finally {
-      setBusy(false)
+function restoreAssignmentDraft(key) {
+  try {
+    const saved = sessionStorage.getItem(key)
+    const draft = saved ? JSON.parse(saved) : {}
+    return {
+      content: typeof draft.content === 'string' ? draft.content : '',
+      githubUrl: typeof draft.githubUrl === 'string' ? draft.githubUrl : '',
+      status: saved ? 'Draft restored from this tab.' : 'Autosave ready.',
+    }
+  } catch {
+    return {
+      content: '',
+      githubUrl: '',
+      status: 'Could not restore the saved draft. Your new changes will still be autosaved.',
     }
   }
-
-  async function handleRunTests() {
-    setBusy(true)
-    setTestResults(null)
-    setStatus('')
-    try {
-      const result = await api.post('/execute/test/', { language, code, activity_id: activity.id })
-      setTestResults(result)
-    } catch (err) {
-      setTestResults({ error: err.message })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleSubmit() {
-    setBusy(true)
-    setStatus('')
-    try {
-      await api.post('/submissions/', { activity: activity.id, content: code })
-      setIsError(false)
-      setStatus('Submitted! Your instructor will grade it.')
-      onSubmitted?.()
-    } catch (err) {
-      setIsError(true)
-      setStatus(err.status === 429 ? 'You are submitting too quickly. Please wait a moment.' : err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <select
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-          className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink"
-        >
-          <option value="javascript">JavaScript</option>
-          <option value="python">Python</option>
-        </select>
-      </div>
-
-      <textarea
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        rows={10}
-        spellCheck={false}
-        className="w-full rounded-md border border-line bg-ink px-3 py-2.5 font-mono text-sm text-white placeholder:text-white/40"
-        placeholder="Write your code here…"
-      />
-
-      <div className="flex flex-wrap gap-2">
-        <button onClick={handleRun} disabled={busy} className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm text-ink hover:border-text-dim disabled:opacity-60">
-          <Play size={14} /> Run
-        </button>
-        <button onClick={handleRunTests} disabled={busy} className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm text-ink hover:border-text-dim disabled:opacity-60">
-          <CircleCheckBig size={14} /> Run tests
-        </button>
-        <button onClick={handleSubmit} disabled={busy} className="flex items-center gap-1.5 rounded-md bg-coral px-3 py-1.5 text-sm font-medium text-white hover:bg-coral-dim disabled:opacity-60">
-          <Send size={14} /> Submit
-        </button>
-      </div>
-
-      {output && (
-        <div className="rounded-md bg-panel p-3 font-mono text-xs text-ink">
-          {output.error ? (
-            <span className="text-red-600">{output.error}</span>
-          ) : (
-            <>
-              {output.timed_out && <p className="mb-1 font-semibold text-red-600">Stopped: your code ran too long (time limit).</p>}
-              {output.stdout && <pre className="whitespace-pre-wrap">{output.stdout}</pre>}
-              {output.stderr && <pre className="whitespace-pre-wrap text-red-600">{output.stderr}</pre>}
-              {!output.stdout && !output.stderr && !output.timed_out && <span className="text-text-muted">(no output)</span>}
-            </>
-          )}
-        </div>
-      )}
-
-      {testResults && (
-        <div className="rounded-md bg-panel p-3 text-sm">
-          {testResults.error ? (
-            <span className="text-red-600">{testResults.error}</span>
-          ) : (
-            <div role="status">
-              <p className="font-semibold text-ink">{testResults.passed} of {testResults.total} tests passed</p>
-              <ul className="mt-2 space-y-1.5">
-                {testResults.results.map((r) => (
-                  <li key={r.index} className={r.passed ? 'text-emerald-700' : 'text-red-600'}>
-                    Test {r.index}: {r.passed ? 'passed' : r.timed_out ? 'timed out' : 'failed'}
-                    {r.expected_output !== undefined && !r.passed && (
-                      <span className="block font-mono text-xs text-text-muted">expected “{r.expected_output}” · got “{r.actual_output}”</span>
-                    )}
-                    {r.error && <span className="block whitespace-pre-wrap font-mono text-xs">{r.error}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-
-      {status && <p role={isError ? 'alert' : 'status'} className={`text-sm ${isError ? 'text-red-600' : 'text-emerald-700'}`}>{status}</p>}
-    </div>
-  )
 }
 
 function SubmissionForm({ activity, onSubmitted }) {
-  const [content, setContent] = useState('')
-  const [githubUrl, setGithubUrl] = useState('')
+  const { auth } = useAuth()
+  const draftKey = `optimum-lms:assignment-draft:${encodeURIComponent(auth?.email?.toLowerCase() || 'guest')}:${activity.id}`
+  const [initialDraft] = useState(() => restoreAssignmentDraft(draftKey))
+  const [content, setContent] = useState(initialDraft.content)
+  const [githubUrl, setGithubUrl] = useState(initialDraft.githubUrl)
+  const [draftStatus, setDraftStatus] = useState(initialDraft.status)
   const [file, setFile] = useState(null)
   const [status, setStatus] = useState('')
   const [isError, setIsError] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      try {
+        if (content || githubUrl) sessionStorage.setItem(draftKey, JSON.stringify({ content, githubUrl }))
+        else sessionStorage.removeItem(draftKey)
+        setDraftStatus(content || githubUrl ? 'Draft saved on this device.' : 'No unsent draft saved.')
+      } catch {
+        setDraftStatus('Could not save your draft on this device. Keep this lesson open and copy your work as a backup.')
+      }
+    }, 350)
+    return () => window.clearTimeout(timeoutId)
+  }, [content, draftKey, githubUrl])
 
   function pickFile(e) {
     const picked = e.target.files?.[0] || null
@@ -402,6 +369,11 @@ function SubmissionForm({ activity, onSubmitted }) {
       } else {
         await api.post('/submissions/', { activity: activity.id, content, github_url: githubUrl })
       }
+      try {
+        sessionStorage.removeItem(draftKey)
+      } catch {
+        setDraftStatus('Submitted successfully, but the saved draft could not be cleared from this tab.')
+      }
       setStatus('Submitted successfully.')
       setIsError(false)
       setContent('')
@@ -420,14 +392,15 @@ function SubmissionForm({ activity, onSubmitted }) {
     <form onSubmit={handleSubmit} className="space-y-2">
       <textarea
         value={content}
-        onChange={(e) => setContent(e.target.value)}
+        onChange={(e) => { setContent(e.target.value); setDraftStatus('Saving draft…') }}
         rows={4}
         placeholder="Write your answer or paste code…"
         className="w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-text-dim"
       />
+      <p className="text-xs text-text-muted" role="status" aria-live="polite">{draftStatus}</p>
       <input
         value={githubUrl}
-        onChange={(e) => setGithubUrl(e.target.value)}
+        onChange={(e) => { setGithubUrl(e.target.value); setDraftStatus('Saving draft…') }}
         placeholder="GitHub repo URL — optional"
         className="w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-text-dim"
       />

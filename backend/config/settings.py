@@ -84,6 +84,7 @@ INSTALLED_APPS = [
     "apps.execution",
     "apps.dashboards",
     "apps.engagement",
+    "apps.community",
     "apps.risk",
     "apps.sequencing",
     "apps.allocation",
@@ -232,6 +233,23 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Optimum ERP LMS API",
     "DESCRIPTION": "API documentation for Optimum ERP LMS",
     "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_PATH_PREFIX": r"/api/",
+    "SWAGGER_UI_SETTINGS": {
+        "persistAuthorization": True,
+        "displayOperationId": True,
+        "filter": True,
+    },
+    "ENUM_NAME_OVERRIDES": {
+        "CourseStatusEnum": [("draft", "Draft"), ("published", "Published")],
+        "CertificateStatusEnum": [("issued", "Issued"), ("revoked", "Revoked")],
+        "SubmissionStatusEnum": [
+            ("submitted", "Submitted"),
+            ("graded", "Graded"),
+            ("not_completed", "Not Completed"),
+        ],
+    },
 }
 
 

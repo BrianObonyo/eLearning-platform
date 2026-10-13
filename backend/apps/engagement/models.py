@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.core.validators import MinValueValidator
 
 
 class Achievement(models.Model):
@@ -20,7 +21,7 @@ class Achievement(models.Model):
     description = models.CharField(max_length=255)
     category = models.CharField(max_length=16, choices=Category.choices)
     metric = models.CharField(max_length=20, choices=Metric.choices)
-    threshold = models.PositiveIntegerField()
+    threshold = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     active = models.BooleanField(default=True)
 
     class Meta:
@@ -51,6 +52,7 @@ class Certificate(models.Model):
     )
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="certificates")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ISSUED)
+    completed_at = models.DateTimeField()
     issued_at = models.DateTimeField(auto_now_add=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
     revocation_reason = models.CharField(max_length=500, blank=True)
@@ -87,6 +89,7 @@ class Notification(models.Model):
     title = models.CharField(max_length=160)
     message = models.CharField(max_length=500)
     url = models.CharField(max_length=255, blank=True)
+    dedupe_key = models.CharField(max_length=150, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
 
@@ -112,3 +115,52 @@ class StudentAchievement(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("student", "achievement"), name="uniq_student_achievement")
         ]
+
+
+class Organization(models.Model):
+    name = models.CharField(max_length=160, unique=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Team(models.Model):
+    organization = models.ForeignKey(
+        Organization, on_delete=models.CASCADE, related_name="teams"
+    )
+    name = models.CharField(max_length=120)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["organization__name", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("organization", "name"), name="uniq_team_name_per_org"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.organization}: {self.name}"
+
+
+class TeamMembership(models.Model):
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="memberships")
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="team_memberships",
+        limit_choices_to={"role": "student"},
+    )
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("student",), name="uniq_student_team_membership")
+        ]
+
+    def __str__(self):
+        return f"{self.student} — {self.team}"

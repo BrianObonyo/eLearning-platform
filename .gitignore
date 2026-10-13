@@ -1,6 +1,7 @@
 # Python
 venv/
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *.pyo
 
@@ -8,6 +9,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+!backend/.env.docker.example
 
 # Django
 *.log
