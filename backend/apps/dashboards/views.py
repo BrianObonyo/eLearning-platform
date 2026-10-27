@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from apps.accounts.access import ADMIN, role_of
+from apps.accounts.photos import student_profile_photo_path
 from apps.accounts.models import AccountAuditEvent, EmailVerificationMethod
 from apps.accounts.permissions import IsInstructorOrAdmin, IsAdmin
 from apps.courses.models import Activity, Course, Lesson, Module
@@ -274,6 +275,8 @@ class InstructorDashboardView(APIView):
                     fields={
                         "submission_id": serializers.IntegerField(),
                         "student": serializers.CharField(),
+                        "student_id": serializers.IntegerField(),
+                        "student_profile_photo": serializers.CharField(allow_null=True),
                         "activity": serializers.CharField(),
                         "course": serializers.CharField(),
                         "submitted_at": serializers.DateTimeField(),
@@ -285,6 +288,8 @@ class InstructorDashboardView(APIView):
                     many=True,
                     fields={
                         "student": serializers.CharField(),
+                        "student_id": serializers.IntegerField(),
+                        "student_profile_photo": serializers.CharField(allow_null=True),
                         "course": serializers.CharField(),
                     },
                 ),
@@ -315,6 +320,8 @@ class InstructorDashboardView(APIView):
             {
                 "submission_id": s.id,
                 "student": s.student.get_full_name() or s.student.username,
+                "student_id": s.student_id,
+                "student_profile_photo": student_profile_photo_path(s.student),
                 "activity": s.activity.title,
                 "course": s.activity.lesson.module.course.title,
                 "submitted_at": s.submitted_at,
@@ -337,6 +344,8 @@ class InstructorDashboardView(APIView):
                 if not has_recent_activity:
                     falling_behind.append({
                         "student": student.get_full_name() or student.username,
+                        "student_id": student.id,
+                        "student_profile_photo": student_profile_photo_path(student),
                         "course": course.title,
                     })
 
@@ -376,6 +385,7 @@ class AdminDashboardView(APIView):
                         "username": serializers.CharField(),
                         "full_name": serializers.CharField(),
                         "email": serializers.EmailField(),
+                        "profile_photo": serializers.CharField(allow_null=True),
                         "enrolled_courses": inline_serializer(
                             name="AdminStudentCourse",
                             many=True,
@@ -417,6 +427,7 @@ class AdminDashboardView(APIView):
                 "username": student.username,
                 "full_name": student.get_full_name(),
                 "email": student.email,
+                "profile_photo": student_profile_photo_path(student),
                 "enrolled_courses": [
                     {"id": row["course_id"], "title": row["course__title"]}
                     for row in enrolled_courses

@@ -21,7 +21,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.exceptions import APIException, AuthenticationFailed, PermissionDenied
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -35,6 +35,8 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
 from .models import AccountAuditEvent, EmailVerificationMethod, ExternalIdentity, Role, User
+from .access import ADMIN, INSTRUCTOR, role_of
+from .photos import student_profile_photo_path
 from .serializers import (
     DetailResponseSerializer,
     EmailActionSerializer,
@@ -716,6 +718,39 @@ class MyProfilePhotoView(APIView):
         response = FileResponse(
             photo.open("rb"),
             content_type=guess_type(photo.name)[0] or "application/octet-stream",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class StudentProfilePhotoView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        responses={
+            (200, "image/*"): OpenApiTypes.BINARY,
+            404: None,
+        }
+    )
+    def get(self, request, student_id):
+        student = User.objects.filter(pk=student_id, role=Role.STUDENT).first()
+        if not student:
+            raise NotFound()
+
+        viewer_role = role_of(request.user)
+        if viewer_role == INSTRUCTOR:
+            can_view_photo = student.enrollments.filter(
+                course__instructor=request.user,
+            ).exists()
+        else:
+            can_view_photo = viewer_role == ADMIN
+        if not can_view_photo or not student.profile_photo:
+            raise NotFound()
+
+        response = FileResponse(
+            student.profile_photo.open("rb"),
+            content_type=guess_type(student.profile_photo.name)[0] or "application/octet-stream",
         )
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"

@@ -19,7 +19,9 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework.exceptions import NotFound
 
 from apps.accounts.access import require_teaches
+from apps.accounts.photos import student_profile_photo_path
 from apps.accounts.permissions import IsInstructorOrAdmin
+from apps.accounts.models import User
 from apps.courses.models import Course
 from apps.enrollment.models import Enrollment
 
@@ -47,6 +49,7 @@ class CohortRiskView(APIView):
                         "student_id": serializers.IntegerField(),
                         "course_id": serializers.IntegerField(),
                         "student_name": serializers.CharField(required=False),
+                        "student_profile_photo": serializers.CharField(allow_null=True),
                         "course_title": serializers.CharField(required=False),
                         "student_health_score": serializers.IntegerField(),
                         "risk_level": serializers.ChoiceField(
@@ -86,16 +89,30 @@ class CohortRiskView(APIView):
                     for sid in result["skipped_insufficient_history"]
                 )
             scored.sort(key=lambda r: r["risk_probability"], reverse=True)
+            self._add_student_photos(scored)
             return Response({"scored": scored, "skipped_insufficient_history": skipped})
 
         try:
-            return Response(services.score_instructor_cohort(request.user))
+            report = services.score_instructor_cohort(request.user)
+            self._add_student_photos(report["scored"])
+            return Response(report)
         except services.RiskModelUnavailable:
             logger.exception("Instructor risk panel is unavailable because its model failed to load.")
             return Response(
                 {"detail": "Risk insights are temporarily unavailable. Course management and grading are unaffected."},
                 status=503,
             )
+
+    @staticmethod
+    def _add_student_photos(scored):
+        student_ids = {int(card["student_id"]) for card in scored}
+        students = User.objects.filter(id__in=student_ids)
+        photo_paths = {
+            student.id: student_profile_photo_path(student)
+            for student in students
+        }
+        for card in scored:
+            card["student_profile_photo"] = photo_paths.get(int(card["student_id"]))
 
 
 class StudentCourseRiskView(APIView):

@@ -160,29 +160,25 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # --------------------------------------------------------------------------
 # Database: Microsoft SQL Server
-# Aligned with SSMS setup:
-#   Server:   KENNETH\USER  (named instance)
-#   Database: e-learning
 # --------------------------------------------------------------------------
 
 DATABASES = {
     "default": {
         "ENGINE": "mssql",
-        "NAME": os.environ.get("MSSQL_DB_NAME", "e-learning"),
-        "USER": "",
-        "PASSWORD": "",
-        "HOST": os.environ.get("MSSQL_DB_HOST", "KENNETH"),
-        "PORT": "",
+        "NAME": os.environ.get("MSSQL_DB_NAME", "optimum_erp_lms"),
+        "USER": os.environ.get("MSSQL_DB_USER", ""),
+        "PASSWORD": os.environ.get("MSSQL_DB_PASSWORD", ""),
+        "HOST": os.environ.get("MSSQL_DB_HOST", "localhost"),
+        "PORT": os.environ.get("MSSQL_DB_PORT", ""),
         "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
         "OPTIONS": {
             "driver": os.environ.get(
                 "MSSQL_ODBC_DRIVER",
                 "ODBC Driver 18 for SQL Server",
             ),
-            "extra_params": (
-                "Trusted_Connection=yes;"
-                "Encrypt=yes;"
-                "TrustServerCertificate=yes;"
+            "extra_params": os.environ.get(
+                "MSSQL_EXTRA_PARAMS",
+                "Encrypt=yes;TrustServerCertificate=no;",
             ),
         },
     }
@@ -316,9 +312,6 @@ SPECTACULAR_SETTINGS = {
         ],
     },
 }
-
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Optimum LMS <no-reply@localhost>")
 
 # --------------------------------------------------------------------------
 # Frontend
