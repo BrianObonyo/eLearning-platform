@@ -5,7 +5,6 @@ import { LayoutDashboard, BookOpen, FileCheck, Users, Upload, Plus, FileText, Ch
 import LessonVideo from '../components/LessonVideo.jsx'
 import RichTextContent, { RichTextEditor } from '../components/RichTextContent.jsx'
 import DashboardLayout from '../components/DashboardLayout.jsx'
-import ExpandableList from '../components/ExpandableList.jsx'
 import { api, mediaUrl } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 
@@ -197,6 +196,7 @@ export default function InstructorContent() {
     }))
   }
 
+  const selectedModule = modules.find((module) => String(module.id) === String(moduleId))
   const selectedLesson = lessons.find((l) => String(l.id) === String(lessonId))
 
   useEffect(() => {
@@ -812,8 +812,8 @@ export default function InstructorContent() {
               </div>
               <span className="text-xs text-text-muted">{courses.length} course{courses.length === 1 ? '' : 's'}</span>
             </div>
-            <ExpandableList items={courses} label="courses" listClassName="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {(course) => {
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {courses.map((course) => {
                 const image = mediaUrl(course.thumbnail_url || course.thumbnail)
                 return (
                   <article key={course.id} className={`course-workspace-card overflow-hidden rounded-xl border bg-slate-50 ${String(courseId) === String(course.id) ? 'is-selected' : 'border-line'}`}>
@@ -841,8 +841,8 @@ export default function InstructorContent() {
                     </div>
                   </article>
                 )
-              }}
-            </ExpandableList>
+              })}
+            </div>
           </div>
         )}
 
@@ -850,7 +850,7 @@ export default function InstructorContent() {
         <div id="create-course-section" className="rounded-2xl border border-line bg-paper p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="w-full max-w-lg">
-              <label className="mb-1.5 block text-sm font-medium text-ink">Select a course</label>
+              <label htmlFor="manage-course-select" className="mb-1.5 block text-sm font-medium text-ink">Select a course to manage</label>
               {coursesLoading ? (
                 <p className="text-sm text-text-muted" role="status">Loading your courses…</p>
               ) : courses.length === 0 ? (
@@ -859,6 +859,7 @@ export default function InstructorContent() {
                 </p>
               ) : (
                 <select
+                  id="manage-course-select"
                   value={courseId}
                   onChange={(e) => handleSelectCourse(e.target.value)}
                   className="w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink"
@@ -871,10 +872,17 @@ export default function InstructorContent() {
               )}
             </div>
 
-            <form onSubmit={handleAddCourse} className="w-full max-w-xl space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <form onSubmit={handleAddCourse} aria-labelledby="create-course-heading" className="w-full max-w-xl space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">New course title</label>
+                <h3 id="create-course-heading" className="text-base font-semibold text-ink">Create a new draft course</h3>
+                <p className="mt-1 text-xs text-text-muted">
+                  Start with a title. After creation, this course will be selected so you can add modules and lessons. Drafts stay hidden from students until published.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="new-course-title" className="mb-1 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Course title (required)</label>
                 <input
+                  id="new-course-title"
                   required
                   maxLength={200}
                   value={newCourse.title}
@@ -884,18 +892,20 @@ export default function InstructorContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Description</label>
+                <label htmlFor="new-course-description" className="mb-1 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Description (optional now; required to publish)</label>
                 <textarea
+                  id="new-course-description"
                   value={newCourse.description}
                   onChange={(e) => setNewCourse((prev) => ({ ...prev, description: e.target.value }))}
-                  placeholder="Short description for the course"
+                  placeholder="Briefly explain what students will learn"
                   rows={3}
                   className="w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-text-dim"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Course thumbnail</label>
+                <label htmlFor="new-course-thumbnail" className="mb-1 block text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Course thumbnail (optional)</label>
                 <input
+                  id="new-course-thumbnail"
                   type="file"
                   accept="image/*"
                   onChange={(e) => setThumbnailFile(e.target.files?.[0] || null)}
@@ -912,7 +922,7 @@ export default function InstructorContent() {
                 disabled={busy || !newCourse.title.trim()}
                 className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-60"
               >
-                <Plus size={16} /> Create course
+                <Plus size={16} /> Create draft course
               </button>
             </form>
           </div>
@@ -1070,14 +1080,14 @@ export default function InstructorContent() {
         {courseId && (
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Step 2: modules */}
-            <div className="rounded-2xl border border-line bg-paper p-6">
-              <h3 className="font-semibold text-ink">Modules</h3>
+            <div id="course-modules" className="rounded-2xl border border-line bg-paper p-6">
+              <h3 className="font-semibold text-ink">Step 2 · Modules</h3>
               <p className="mt-1 text-sm text-text-muted">Add a module, then select it to create lessons and videos.</p>
 
               <div className="mt-4">
                 {modules.length ? (
-                  <ExpandableList items={modules} label="modules" listClassName="space-y-2">
-                    {(m, index) => (
+                  <div className="space-y-2">
+                    {modules.map((m, index) => (
                       <div key={m.id} className="flex items-center gap-1">
                   {String(editingModuleId) === String(m.id) ? (
                     <input autoFocus value={editingModuleTitle} onChange={(event) => setEditingModuleTitle(event.target.value)} aria-label={`Edit ${m.title}`} className="min-w-0 flex-1 rounded-md border border-line px-3 py-2 text-sm" />
@@ -1098,19 +1108,20 @@ export default function InstructorContent() {
                     <button type="button" aria-label={`Move ${m.title} down`} title="Move down" disabled={busy || index === modules.length - 1} onClick={() => moveItem('module', index, 1)} className="rounded border border-line p-2 text-ink disabled:opacity-35"><ChevronDown size={15} /></button>
                     <button type="button" aria-label={`Delete ${m.title}`} title="Delete module" disabled={busy} onClick={() => deleteModule(m)} className="rounded border border-rose-200 p-2 text-rose-700 disabled:opacity-35"><Trash2 size={15} /></button>
                   </div>
-                    )}
-                  </ExpandableList>
+                    ))}
+                  </div>
                 ) : <p className="text-sm text-text-muted" role="status">No modules yet. Add the first module to start the course outline.</p>}
               </div>
 
-              <form onSubmit={handleAddModule} className="mt-4 flex gap-2 border-t border-line pt-4">
+              <form onSubmit={handleAddModule} aria-label="Add a course module" className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 <input
                   required
                   maxLength={200}
                   value={newModuleTitle}
                   onChange={(e) => setNewModuleTitle(e.target.value)}
+                  aria-label="New module title"
                   placeholder="New module title, e.g. 'JavaScript Fundamentals'"
-                  className="flex-1 rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-text-dim"
+                  className="min-w-0 flex-1 rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-text-dim"
                 />
                 <button
                   disabled={busy || !newModuleTitle.trim()}
@@ -1122,14 +1133,22 @@ export default function InstructorContent() {
             </div>
 
             {/* Step 3: lessons */}
-            {moduleId && (
-              <div className="rounded-2xl border border-line bg-paper p-6">
-                <h3 className="font-semibold text-ink">Lessons</h3>
+            <div id="course-lessons" className="rounded-2xl border border-line bg-paper p-6">
+                <h3 className="font-semibold text-ink">Step 3 · Lessons</h3>
+                <p className="mt-1 text-sm text-text-muted">
+                  {selectedModule
+                    ? `Add lessons to “${selectedModule.title}”.`
+                    : 'Select a module in the Modules panel to add lessons to it.'}
+                </p>
 
                 <div className="mt-4">
-                  {lessons.length ? (
-                    <ExpandableList items={lessons} label="lessons" listClassName="space-y-2">
-                      {(l, index) => (
+                  {!moduleId ? (
+                    <p className="rounded-lg border border-dashed border-line bg-panel/40 p-4 text-sm text-text-muted" role="status">
+                      No module selected yet. Your lessons and their activities will stay inside the module you select.
+                    </p>
+                  ) : lessons.length ? (
+                    <div className="space-y-2">
+                      {lessons.map((l, index) => (
                         <div key={l.id} className="flex items-center gap-1">
                       <button type="button" onClick={() => handleSelectLesson(l)} className={`min-w-0 flex-1 rounded-md border px-3 py-2 text-left text-sm ${String(lessonId) === String(l.id) ? 'border-coral bg-coral-tint text-coral-dim' : 'border-line text-ink hover:border-text-dim'}`}>
                         {l.order}. {l.title}
@@ -1138,17 +1157,18 @@ export default function InstructorContent() {
                       <button type="button" aria-label={`Move ${l.title} down`} title="Move down" disabled={busy || index === lessons.length - 1} onClick={() => moveItem('lesson', index, 1)} className="rounded border border-line p-2 text-ink disabled:opacity-35"><ChevronDown size={15} /></button>
                       <button type="button" aria-label={`Delete ${l.title}`} title="Delete lesson" disabled={busy} onClick={() => deleteLesson(l)} className="rounded border border-rose-200 p-2 text-rose-700 disabled:opacity-35"><Trash2 size={15} /></button>
                     </div>
-                      )}
-                    </ExpandableList>
+                      ))}
+                    </div>
                   ) : <p className="text-sm text-text-muted" role="status">No lessons yet.</p>}
                 </div>
 
-                <form onSubmit={handleAddLesson} className="mt-4 space-y-2 border-t border-line pt-4">
+                {moduleId && <form onSubmit={handleAddLesson} aria-label={`Add a lesson to ${selectedModule?.title || 'selected module'}`} className="mt-4 space-y-2 border-t border-line pt-4">
                   <input
                     required
                     maxLength={200}
                     value={newLesson.title}
                     onChange={(e) => setNewLesson({ ...newLesson, title: e.target.value })}
+                    aria-label="New lesson title"
                     placeholder="New lesson title"
                     className="w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-text-dim"
                   />
@@ -1176,15 +1196,22 @@ export default function InstructorContent() {
                   >
                     <Plus size={16} /> Add lesson
                   </button>
-                </form>
-              </div>
-            )}
+                </form>}
+            </div>
           </div>
         )}
 
         {/* Step 4: selected lesson — content, video, and resources */}
+        {courseId && !lessonId && (
+          <section id="course-lesson-content" className="rounded-2xl border border-dashed border-line bg-paper p-6" aria-labelledby="course-lesson-content-heading">
+            <h3 id="course-lesson-content-heading" className="font-semibold text-ink">Step 4 · Lesson content, video, and resources</h3>
+            <p className="mt-1 text-sm text-text-muted">
+              Select a lesson in the Lessons panel to edit its content, add or upload a video, and attach learning resources.
+            </p>
+          </section>
+        )}
         {lessonId && (
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div id="course-lesson-content" className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-line bg-paper p-6">
               <h3 className="font-semibold text-ink">Video · {selectedLesson?.title}</h3>
               <p className="mt-1 text-sm text-text-muted">Paste a YouTube, Vimeo, or direct HTTPS video URL and press Save, or upload a video file below.</p>
@@ -1290,8 +1317,16 @@ export default function InstructorContent() {
           </div>
         )}
 
+        {courseId && !selectedLesson && (
+          <section id="course-activities" className="rounded-2xl border border-dashed border-line bg-paper p-6" aria-labelledby="course-activities-heading">
+            <h3 id="course-activities-heading" className="font-semibold text-ink">Step 5 · Activities and quizzes</h3>
+            <p className="mt-1 text-sm text-text-muted">
+              Select a lesson above to add assignments, coding exercises, questionnaires, or a quiz to that lesson.
+            </p>
+          </section>
+        )}
         {selectedLesson && (
-          <section className="rounded-2xl border border-line bg-paper p-6" aria-label="Lesson activities">
+          <section id="course-activities" className="rounded-2xl border border-line bg-paper p-6" aria-label={`Activities for ${selectedLesson.title}`}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-semibold text-ink">Activities · {selectedLesson.title}</h3>

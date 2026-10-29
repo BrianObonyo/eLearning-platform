@@ -621,7 +621,7 @@ wall-clock, memory, process and output limits — see `sandbox/README.md` for wh
 ```json
 { "language": "python", "code": "print(1+1)", "stdin": "" }
 ```
-→ `{ "stdout": "2\n", "stderr": "", "exit_code": 0, "timed_out": false }`
+→ `{ "stdout": "2\n", "stderr": "", "exit_code": 0, "timed_out": false, "truncated": false }`
 
 ### `POST /api/execute/test/` 🔒 — Enrolled student (module unlocked) / teaching instructor / admin
 ```json
