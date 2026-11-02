@@ -1,6 +1,6 @@
 # API Reference — Optimum ERP LMS
 
-Base URL: `http://localhost:8000/api` (local) — swap for your real domain
+Base URL: `http://127.0.0.1:8000/api` (local) — swap for your real domain
 in production, always over HTTPS.
 
 Every field name below is taken directly from the serializers in the
@@ -21,7 +21,7 @@ behavioral details that are not expressed by an OpenAPI schema.
 
 ## Conventions used throughout this doc
 
-- 🔒 = requires `Authorization: Bearer <access_token>` header
+- Authenticated endpoints use HttpOnly authentication cookies; send CSRF tokens for state-changing requests.
 - Role column shows who can call it: **Any** (any logged-in user),
   **Student**, **Instructor**, **Admin**, or a combination
 - Request/response bodies are JSON unless noted
@@ -31,13 +31,12 @@ behavioral details that are not expressed by an OpenAPI schema.
 
 ## Authentication
 
-JWT-based. **Access tokens last 15 minutes, refresh tokens last 7 days**
-(`config/settings.py` → `SIMPLE_JWT`). Refresh tokens **rotate**: each call to
-`/auth/login/refresh/` returns a new refresh token and blacklists the old one, so
-concurrent refreshes must be serialised (the frontend does this — see `refreshAccessToken()`
-in `frontend/src/lib/api.js`). The access token's payload embeds `role` and `email` for
-UI routing only; **the server always re-reads the role from the database**, so a stale
-token can never grant access.
+Authentication uses short-lived JWTs stored in HttpOnly cookies; JavaScript
+does not read or persist the tokens. The frontend includes cookies on API
+requests and sends the CSRF token for state-changing requests. A refresh request
+rotates the refresh cookie; the frontend serializes refresh attempts in
+`frontend/src/lib/api.js`. Login returns the user profile (including `role`) and
+a CSRF token. The server checks permissions against the authenticated user.
 
 ### One-time email links
 
@@ -83,6 +82,9 @@ Response `201`:
 ```json
 { "id": 4, "username": "bkimani", "email": "bkimani@example.com", "first_name": "Brian", "last_name": "Kimani" }
 ```
+New self-registered students are created inactive and unapproved. A verification
+email is sent; they must verify the address and then wait for an administrator
+to approve the account before they can sign in.
 
 ### `POST /api/auth/login/`
 Public. Rate-limited to 10 requests/minute per IP. Logs in with **email**,
@@ -95,19 +97,43 @@ Request:
 
 Response `200`:
 ```json
-{ "access": "<jwt>", "refresh": "<jwt>" }
+{
+  "user": { "id": 4, "email": "bkimani@example.com", "role": "student" },
+  "csrfToken": "<csrf-token>"
+}
 ```
-Decode the `access` token client-side to read `role` and `email` — see
-`frontend/src/lib/api.js` → `decodeToken()`.
+The response also sets the HttpOnly access and refresh cookies. The access and
+refresh tokens are not returned in the JSON body.
 
 Errors (`401`):
 - Wrong email or password → `{"detail": "Incorrect email or password."}` (identical for unknown emails).
-- Unverified email addresses may still authenticate when the credentials are correct and the account is active. Email verification confirms mailbox ownership but is not a login requirement.
+- An inactive, unapproved new learner cannot sign in. The same neutral credential
+  error is used rather than disclosing account state.
 - `429` after too many attempts (10/minute per client IP; see `NUM_PROXIES` in the deployment notes).
+
+### Social sign-in and account linking
+
+`GET /api/auth/social/nonce/` issues a short-lived nonce in an HttpOnly cookie.
+The provider's ID token must contain that same nonce. `POST` the token and nonce
+to `/api/auth/google/`, `/api/auth/microsoft/`, or `/api/auth/apple/` to sign in.
+An unlinked provider identity can create a new pending student account only
+when the provider supplies a verified email that is not already in use. A
+matching email never links the provider identity to an existing LMS account.
+Previously linked identities continue to sign in by their stable provider
+subject, including if their email claim later changes.
+
+To link an identity to an existing LMS account, first sign in to that account,
+then `POST /api/auth/social/link/{provider}/` with the same
+`{"credential": "...", "nonce": "..."}` body. This route requires the
+authenticated session, CSRF protection, and a valid provider token and nonce.
+Supported `{provider}` values are `google`, `microsoft`, and `apple`. A provider
+identity already linked to another account, or another identity from that
+provider already linked to this account, is rejected.
 
 ### `POST /api/auth/email/verify/` — Public
 `{ "uid": "<from link>", "token": "<from link>" }` → `200 {"detail": "..."}`; `400` if the link is
-invalid, expired (24 h) or already used.
+invalid, expired (24 h) or already used. Verification confirms mailbox ownership;
+the account remains inactive until an administrator approves it.
 
 ### `POST /api/auth/email/resend-verification/` — Public (5/hour)
 `{ "email": "..." }` → always `200` with the same message whether or not the account exists.
@@ -126,16 +152,13 @@ invalid/expired/used link or a password that breaks the rules above (a rejected 
 does **not** consume the link).
 
 ### `POST /api/auth/login/refresh/`
-Public. Exchange a refresh token for a new access token.
-
-Request: `{ "refresh": "<refresh_token>" }`
-With refresh rotation enabled, response: `{ "access": "<new_access_token>", "refresh": "<new_refresh_token>" }`.
-Persist both returned tokens; the submitted refresh token is blacklisted.
+Public. Uses the HttpOnly refresh cookie and CSRF token; no token is supplied in
+the JSON body. On success, returns `200 {"detail": "Session refreshed."}` and
+sets the rotated authentication cookies.
 
 ### `POST /api/auth/logout/` 🔒 — Any
-Revokes the submitted refresh token. Send `{ "refresh": "<refresh_token>" }`
-with the access-token bearer header, then clear the local session. A successful
-logout returns an empty response.
+Revokes the refresh cookie, clears the authentication cookies, and returns
+`204 No Content`.
 
 ### `GET /api/auth/me/` and `PATCH /api/auth/me/` 🔒 — Any
 Returns the logged-in user. A partial update may change `bio`,
@@ -153,7 +176,7 @@ Response:
 ```
 
 Profile photos are limited to 5 MB and private to the authenticated account.
-Fetch the returned `profile_photo` API path with the bearer token; profile image
+Fetch the returned `profile_photo` API path with the authenticated session cookies; profile image
 files are not served from public media URLs.
 
 ### `GET /api/auth/me/profile-photo/` 🔒 — Owner
@@ -169,8 +192,12 @@ app below marked "Instructor/Admin write").
 
 Course visibility is status-aware: students see published courses only;
 instructors see their own courses plus published catalog courses; admins see
-all courses. Omitting `status` when creating a course preserves the legacy
-default of `published`; Course Content creates new courses as `draft`.
+all courses. API-created courses always start as drafts; requesting a published
+status during creation is rejected.
+
+Courses expose optional category, tags, difficulty, estimated duration,
+learning outcomes, prerequisites, and a cover image. The instructor is assigned
+from the authenticated account; pricing/payment processing is not implemented.
 
 **Important**: for `lessons` and `activities`, a student's GET requests are
 additionally filtered so locked-module content never comes back — see
@@ -180,23 +207,26 @@ it's the actual security boundary.
 ### `GET /api/courses/` 🔒 — Any
 List all courses.
 ```json
-[{ "id": 1, "title": "Full-Stack Web Development", "description": "...", "instructor": 2, "instructor_name": "Jane Smith", "module_count": 10, "created_at": "..." }]
+[{ "id": 1, "title": "Full-Stack Web Development", "description": "...", "category": "Software development", "tags": ["JavaScript"], "difficulty": "beginner", "estimated_duration_minutes": 480, "learning_outcomes": ["Build web applications"], "prerequisites": "", "instructor": 2, "instructor_name": "Jane Smith", "module_count": 10, "created_at": "..." }]
 ```
 
 ### `POST /api/courses/` 🔒 — Instructor/Admin
 ```json
-{ "title": "Full-Stack Web Development", "description": "...", "status": "draft" }
+{ "title": "Full-Stack Web Development", "description": "...", "category": "Software development", "tags": ["JavaScript"], "difficulty": "beginner", "estimated_duration_minutes": 480, "learning_outcomes": ["Build web applications"], "prerequisites": "", "status": "draft" }
 ```
 `instructor` is set automatically to whoever's logged in — not accepted
-in the request body. `status` may be `draft` or `published` and is optional.
+in the request body. `status` may be omitted or set to `draft`; direct
+publication is rejected.
 
 ### `POST /api/courses/{id}/save_draft/` 🔒 — Owning Instructor/Admin
 Changes the course status to `draft`; students can no longer see or open it.
 
 ### `POST /api/courses/{id}/publish/` 🔒 — Owning Instructor/Admin
-Publishes only when the course has at least one module, every module has at
-least one lesson, and every quiz activity has at least one question. Returns
-`400` with the missing requirement otherwise.
+Publishes only when title and description are non-empty, the course has at
+least one module, every module has at least one lesson, and at least one quiz
+with at least one question exists. Every quiz activity must also have a
+question. Returns `400` with the missing requirement otherwise. Covers,
+category, difficulty, outcomes, and prerequisites remain optional.
 
 ### `GET /api/courses/{id}/` 🔒 — Any
 Returns the course plus a lightweight list of its modules (no nested
@@ -263,7 +293,11 @@ respect the same course/module permissions.
   "is_required": true, "language": "javascript", "starter_code": "function sum(a, b) {}", "test_cases": [{"input": "2 3", "expected_output": "5", "public": true}]
 }]
 ```
-`activity_type` is one of: `exercise`, `lab`, `quiz`, `assignment`.
+`activity_type` is one of: `exercise`, `lab`, `quiz`, `assignment`,
+`questionnaire`. Questionnaire activities include question definitions
+(`text`, `single_choice`, and `multiple_choice`); student activity responses
+never include coding test cases. Quiz activities may be marked
+`is_final_assessment`.
 The optional `activity_type` query parameter filters the response; an
 unsupported value returns `400`.
 Student lesson and activity responses include `completion_status` with
@@ -523,6 +557,10 @@ is never sent to a student**, only `choices` (the options) and `text`.
 { "activity": 22, "time_limit_minutes": 10, "pass_mark_percentage": 70 }
 ```
 Questions are managed through `POST /api/quiz-questions/` (Instructor/Admin).
+Set `activity.is_final_assessment` when building a quiz to identify the final
+course assessment; it remains a quiz and uses the normal quiz attempt/pass-mark
+rules. The platform does not yet provide a question bank or true/false-specific
+question type.
 
 ### `POST /api/quizzes/build/` 🔒 — Owning Instructor/Admin
 Atomically creates a quiz activity, quiz settings, and its questions in one
@@ -558,6 +596,15 @@ instructors see only attempts in courses they teach; admins can see all.
 Optional `quiz` and `student` filters narrow that visibility.
 
 ---
+
+### `GET|POST /api/questionnaires/{activity_id}/response/` 🔒
+Students can read/update their own response for an enrolled, unlocked
+questionnaire. Submit `{ "answers": { "0": 1, "1": "Free text" } }`; keys are
+question positions, choice values are option indexes, and multiple-choice
+answers are arrays of indexes. Required fields and answer types are checked
+server-side, and a successful response marks the questionnaire activity
+complete. The owning instructor/admin GET returns course responses; other
+instructors receive `403`.
 
 ## Code execution
 
@@ -665,9 +712,26 @@ days. See `backend/README.md` for the scaling caveat on this query.
 ```json
 {
   "total_students": 128, "total_instructors": 6, "total_courses": 4,
-  "active_enrollments": 340, "pending_submissions": 22
+  "active_enrollments": 340, "pending_submissions": 22,
+  "pending_learner_approval_count": 1,
+  "pending_learner_approvals": [
+    {
+      "id": 15, "username": "bkimani", "full_name": "Brian Kimani",
+      "email": "bkimani@example.com", "email_verified": true,
+      "date_joined": "..."
+    }
+  ]
 }
 ```
+
+### `GET /api/dashboard/admin/learner-approvals/` 🔒 — Admin only
+Returns the same pending learner records as the dashboard queue.
+
+### `POST /api/dashboard/admin/learner-approvals/{id}/approve/` 🔒 — Admin only
+Approves a verified pending learner and activates the account. Returns the
+learner profile and an empty `enrolled_courses` array. Returns `400` if the
+learner has not verified their email, and `404` if the learner is not pending
+approval.
 
 ---
 
@@ -773,8 +837,10 @@ filtered out (lists) or `404` (detail); acting on a visible-but-forbidden record
 | Instructor | Only courses where `Course.instructor` is them: write content, see enrollments, submissions, quiz attempts, video stats, risk scores. Cannot edit, grade or read another instructor's course. |
 | Admin | Everything. |
 
-`GET /api/modules/` returns titles/order only to students (no lesson content). Lesson PDFs are
-served by `GET /api/lesson-attachments/{id}/download/` with the same checks as the lesson; the
+`GET /api/modules/` returns titles/order only to students (no lesson content). Lesson resources
+(PDF, ZIP, PowerPoint/OpenDocument presentations, or HTTPS links) follow the same
+lesson visibility checks. Uploaded files are served by
+`GET /api/lesson-attachments/{id}/download/`; the
 `lesson-attachments` and `submissions` folders are never exposed under `/media/`.
 
 Regression tests: `apps/accounts/tests_permissions.py` (45 cases).

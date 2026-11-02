@@ -9,8 +9,13 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv
-from django.core.exceptions import ImproperlyConfigured
+try:
+    from dotenv import load_dotenv  # type: ignore[import-not-found]
+except ModuleNotFoundError:  # pragma: no cover - optional dependency in dev environments
+    def load_dotenv(*args, **kwargs):
+        return False
+
+from django.core.exceptions import ImproperlyConfigured  # type: ignore[import-not-found]
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,7 +25,11 @@ SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
     "dev-only-change-this-in-production",
 )
-DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+MICROSOFT_OAUTH_CLIENT_ID = os.environ.get("MICROSOFT_OAUTH_CLIENT_ID", "").strip()
+APPLE_OAUTH_CLIENT_ID = os.environ.get("APPLE_OAUTH_CLIENT_ID", "").strip()
+
 ALLOWED_HOSTS = os.environ.get(
     "DJANGO_ALLOWED_HOSTS",
     "localhost,127.0.0.1,testserver",
@@ -142,19 +151,14 @@ DATABASES = {
                 "MSSQL_ODBC_DRIVER",
                 "ODBC Driver 18 for SQL Server",
             ),
-            "extra_params": os.environ.get(
-                "MSSQL_EXTRA_PARAMS",
-                (
-                    "Encrypt=yes;TrustServerCertificate=no;"
-                    if not DEBUG
-                    else "Encrypt=yes;TrustServerCertificate=yes;"
-                ),
+            "extra_params": (
+                "Trusted_Connection=yes;"
+                "Encrypt=yes;"
+                "TrustServerCertificate=yes;"
             ),
         },
     }
 }
-
-
 # ---------------------------------------------------------------------------
 # Authentication
 # ---------------------------------------------------------------------------
@@ -212,7 +216,7 @@ NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.CookieJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
@@ -323,20 +327,24 @@ SIMPLE_JWT = {
 
 CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS",
-    "http://localhost:5173",
+    "http://localhost:5173,http://127.0.0.1:5173",
 ).split(",")
-
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in CORS_ALLOWED_ORIGINS
-    if origin.strip()
+    if origin.strip().startswith(("http://", "https://"))
 ]
+CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
     origin
     for origin in CORS_ALLOWED_ORIGINS
     if origin.startswith("https://")
 ]
+
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SAMESITE = "Lax"
 
 
 # ---------------------------------------------------------------------------
