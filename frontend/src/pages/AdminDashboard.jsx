@@ -11,10 +11,12 @@ import {
   ExternalLink,
   Gauge,
   LayoutDashboard,
+  UserCheck,
   Users,
 } from 'lucide-react'
 
 import DashboardLayout from '../components/DashboardLayout.jsx'
+import ProfilePhoto from '../components/ProfilePhoto.jsx'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 import { djangoAdminUrl } from '../api/adminDashboard.js'
@@ -29,6 +31,7 @@ const navItems = [
   { to: '/dashboard/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/dashboard/instructor', label: 'Courses & content', icon: BookOpen },
   { to: '/dashboard/instructor/students', label: 'Students', icon: Users },
+  { to: '/dashboard/admin/accounts', label: 'Account verification', icon: UserCheck },
 ]
 
 const PRIORITY_TONE = { high: 'r', medium: 'y', low: 'default' }
@@ -45,6 +48,10 @@ export default function AdminDashboard() {
   const [approvingLearnerId, setApprovingLearnerId] = useState(null)
 
   async function approveLearner(learner) {
+    const name = learner.full_name || learner.username
+    if (!window.confirm(`Approve ${name} and activate this learner account? Email verification must already be complete.`)) {
+      return
+    }
     setApprovingLearnerId(learner.id)
     try {
       const approvedLearner = await api.post(`/dashboard/admin/learner-approvals/${learner.id}/approve/`, {})
@@ -58,7 +65,7 @@ export default function AdminDashboard() {
           registered_students: [...current.registered_students, approvedLearner],
         }
       })
-      toast(`${learner.full_name || learner.username} is approved and can now sign in.`, 'success')
+      toast(`${name} is approved and can now sign in.`, 'success')
     } catch (err) {
       toast(err.message || 'The learner could not be approved. Please try again.', 'error')
     } finally {
@@ -101,10 +108,15 @@ export default function AdminDashboard() {
     { label: 'Submissions', subtitle: 'Review queue', href: '/dashboard/instructor/submissions', icon: Briefcase },
   ]
 
+  const enrolledStudentCount = useMemo(
+    () => (data?.registered_students || []).filter((student) => student.enrolled_courses?.length > 0).length,
+    [data],
+  )
+
   const enrollmentCoverage = useMemo(() => {
     if (!data || !data.total_students) return null
-    return Math.min(100, Math.round((data.active_enrollments / data.total_students) * 100))
-  }, [data])
+    return Math.min(100, Math.round((enrolledStudentCount / data.total_students) * 100))
+  }, [data, enrolledStudentCount])
 
   return (
     <DashboardLayout navItems={navItems} user={{ name: auth?.email || 'Admin' }} weeklyGoal={enrollmentCoverage ?? 0} role="admin">
@@ -197,7 +209,7 @@ export default function AdminDashboard() {
 
               <Card span={8}>
                 <h3>Enrollment coverage</h3>
-                <div className="dg-sub">Active enrollments relative to total students</div>
+                <div className="dg-sub">Students with at least one course enrollment</div>
                 {enrollmentCoverage == null ? (
                   <EmptyState message="No students yet." />
                 ) : (
@@ -205,7 +217,7 @@ export default function AdminDashboard() {
                     <div style={{ fontSize: 42, fontWeight: 700, letterSpacing: '-0.02em' }}>{enrollmentCoverage}%</div>
                     <div style={{ marginTop: 8 }}><div className="dg-bar" style={{ height: 12 }}><i style={{ width: `${enrollmentCoverage}%` }} /></div></div>
                     <p className="dg-sub" style={{ marginTop: 10 }}>
-                      {data.active_enrollments} enrollment{data.active_enrollments === 1 ? '' : 's'} across {data.total_students} student{data.total_students === 1 ? '' : 's'} — students can enroll in more than one course, so this can exceed 100%.
+                      {enrolledStudentCount} of {data.total_students} student{data.total_students === 1 ? '' : 's'} enrolled.
                     </p>
                   </>
                 )}
@@ -222,19 +234,32 @@ export default function AdminDashboard() {
               </div>
 
               <div className="mt-4 space-y-3">
-                {(data.registered_students || []).map((student) => (
-                  <div key={student.id} className="flex flex-col gap-2 rounded-xl border border-line bg-panel px-3 py-3 md:flex-row md:items-center md:justify-between">
-                    <div>
-                      <div className="font-medium text-ink">{student.full_name || student.username}</div>
-                      <div className="text-xs text-text-dim">{student.email}</div>
+                {(data.registered_students || []).map((student) => {
+                  const name = student.full_name || student.username
+                  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+                  return (
+                    <div key={student.id} className="flex flex-col gap-2 rounded-xl border border-line bg-panel px-3 py-3 md:flex-row md:items-center md:justify-between">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ProfilePhoto
+                          photoPath={student.profile_photo}
+                          alt={`${name} profile photo`}
+                          className="h-10 w-10 shrink-0 rounded-full object-cover"
+                          fallback={initials || 'S'}
+                          fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-light text-sm font-bold text-primary"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-ink">{name}</div>
+                          <div className="break-all text-xs text-text-dim">{student.email}</div>
+                        </div>
+                      </div>
+                      <div className="text-xs text-text-muted">
+                        {student.enrolled_courses.length > 0
+                          ? student.enrolled_courses.map((course) => course.title).join(' · ')
+                          : 'Not enrolled yet'}
+                      </div>
                     </div>
-                    <div className="text-xs text-text-muted">
-                      {student.enrolled_courses.length > 0
-                        ? student.enrolled_courses.map((course) => course.title).join(' · ')
-                        : 'Not enrolled yet'}
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
                 {(data.registered_students || []).length === 0 && <EmptyState message="No registered students yet." />}
               </div>
             </div>

@@ -1,24 +1,27 @@
 from typing import TypedDict, cast
 import secrets
 from uuid import uuid4
+from hashlib import sha256
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
 from django.contrib.auth.forms import SetPasswordForm
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse
 from mimetypes import guess_type
 from django.utils.encoding import force_str
+from django.utils import timezone
 from django.utils.http import urlsafe_base64_decode
 from django.middleware.csrf import get_token, rotate_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.exceptions import APIException, AuthenticationFailed, PermissionDenied
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -31,7 +34,9 @@ from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 
-from .models import ExternalIdentity, Role, User
+from .models import AccountAuditEvent, EmailVerificationMethod, ExternalIdentity, Role, User
+from .access import ADMIN, INSTRUCTOR, role_of
+from .photos import student_profile_photo_path
 from .serializers import (
     DetailResponseSerializer,
     EmailActionSerializer,
@@ -107,9 +112,20 @@ class RegisterView(generics.CreateAPIView):
     permission_classes = [permissions.AllowAny]
     throttle_scope = "auth"
 
+    def create(self, request, *args, **kwargs):
+        self.verification_email_sent = False
+        response = super().create(request, *args, **kwargs)
+        response.data["verification_email_sent"] = self.verification_email_sent
+        response.data["detail"] = (
+            "Account created. Check your email for a verification link."
+            if self.verification_email_sent
+            else "Account created, but the verification email could not be sent. Please try resending it."
+        )
+        return response
+
     def perform_create(self, serializer):
         user = serializer.save()
-        send_verification_email(user)
+        self.verification_email_sent = bool(send_verification_email(user))
 
 
 class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -129,6 +145,8 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
             **{self.username_field: email, "password": attrs["password"]},
         )
         if not user:
+            raise AuthenticationFailed("Incorrect email or password.")
+        if not user.email_verified or not user.is_approved:
             raise AuthenticationFailed("Incorrect email or password.")
 
         refresh = cast(RefreshToken, self.get_token(user))
@@ -295,22 +313,34 @@ def verify_provider_credential(provider, credential):
     if not claims.get("sub"):
         raise AuthenticationFailed(f"{provider.title()} did not provide a stable account identifier.")
 
-    if not isinstance(email, str) or not email.strip() or not verified:
-        if provider == ExternalIdentity.Provider.MICROSOFT:
+    if provider == ExternalIdentity.Provider.MICROSOFT:
+        claims["email_verified"] = verified
+        if isinstance(email, str) and email.strip():
+            try:
+                claims["email"] = serializers.EmailField().run_validation(email).strip()
+            except serializers.ValidationError:
+                claims.pop("email", None)
+        else:
             claims.pop("email", None)
-            return claims
+        return claims
+
+    if not isinstance(email, str) or not email.strip() or not verified:
         raise AuthenticationFailed(
             f"{provider.title()} must provide a verified email address to sign in."
         )
-    claims["email"] = email
+    try:
+        claims["email"] = serializers.EmailField().run_validation(email).strip()
+    except serializers.ValidationError as exc:
+        raise AuthenticationFailed(
+            f"{provider.title()} did not provide a valid email address."
+        ) from exc
+    claims["email_verified"] = True
     return claims
 
 
-def resolve_external_user(provider, claims):
-    """Resolve a linked identity or create a verified student awaiting approval."""
+def resolve_external_user(provider, claims, contact_email=None):
+    """Resolve a linked identity or create a pending learner account."""
     subject = claims["sub"]
-    email = claims.get("email")
-    email = email.strip().lower() if isinstance(email, str) else ""
     try:
         with transaction.atomic():
             identity = ExternalIdentity.objects.select_related("user").filter(
@@ -320,9 +350,19 @@ def resolve_external_user(provider, claims):
             if identity:
                 user = identity.user
             else:
+                provider_email = claims.get("email")
+                provider_email = (
+                    provider_email.strip().lower()
+                    if isinstance(provider_email, str)
+                    else ""
+                )
+                email_verified = claims.get("email_verified") is True
+                email = provider_email if email_verified else (
+                    provider_email or contact_email or ""
+                )
                 if not email:
                     raise AuthenticationFailed(
-                        f"{provider.title()} must provide a verified email address for first-time sign-in."
+                        f"{provider.title()} did not provide an email address for this account."
                     )
 
                 user = User.objects.select_for_update().filter(email__iexact=email).first()
@@ -339,7 +379,11 @@ def resolve_external_user(provider, claims):
                         first_name=str(claims.get("given_name", ""))[:150],
                         last_name=str(claims.get("family_name", ""))[:150],
                         role=Role.STUDENT,
-                        email_verified=True,
+                        email_verified=email_verified,
+                        email_verification_method=(
+                            EmailVerificationMethod.PROVIDER if email_verified else ""
+                        ),
+                        email_verified_at=timezone.now() if email_verified else None,
                         is_approved=False,
                         is_active=False,
                     )
@@ -362,7 +406,21 @@ def resolve_external_user(provider, claims):
         ) from exc
 
 
-def validate_social_nonce(request, claims, nonce):
+def send_verification_email_with_cooldown(user):
+    cooldown_key = f"verification_resend:{sha256(user.email.encode()).hexdigest()}"
+    if not cache.add(
+        cooldown_key,
+        True,
+        timeout=settings.EMAIL_VERIFICATION_RESEND_COOLDOWN,
+    ):
+        return False
+    if not send_verification_email(user):
+        cache.delete(cooldown_key)
+        return False
+    return True
+
+
+def validate_social_nonce(request, claims, nonce, *, consume=True):
     cookie_nonce = request.COOKIES.get(SOCIAL_NONCE_COOKIE, "")
     token_nonce = claims.get("nonce", "")
     if (
@@ -372,6 +430,9 @@ def validate_social_nonce(request, claims, nonce):
         or not secrets.compare_digest(cookie_nonce, token_nonce)
     ):
         raise AuthenticationFailed("The sign-in request expired. Please start again.")
+    nonce_key = f"social_nonce_consumed:{sha256(cookie_nonce.encode()).hexdigest()}"
+    if consume and not cache.add(nonce_key, True, timeout=300):
+        raise AuthenticationFailed("The sign-in request has already been used. Please start again.")
 
 
 def link_external_identity(user, provider, claims):
@@ -432,13 +493,48 @@ class ExternalProviderLoginView(APIView):
         serializer.is_valid(raise_exception=True)
         claims = verify_provider_credential(self.provider, serializer.validated_data["credential"])
         nonce = serializer.validated_data["nonce"]
-        validate_social_nonce(request, claims, nonce)
+        validate_social_nonce(request, claims, nonce, consume=False)
 
-        user = resolve_external_user(self.provider, claims)
+        contact_email = serializer.validated_data.get("contact_email")
+        if (
+            self.provider == ExternalIdentity.Provider.MICROSOFT
+            and not claims.get("email")
+            and not contact_email
+            and not ExternalIdentity.objects.filter(
+                provider=self.provider,
+                subject=claims["sub"],
+            ).exists()
+        ):
+            response = Response(
+                {
+                    "code": "contact_email_required",
+                    "detail": "Microsoft did not provide an email address. Enter a contact email to receive a verification link.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+            return response
+
+        validate_social_nonce(request, claims, nonce)
+        user = resolve_external_user(self.provider, claims, contact_email=contact_email)
+
+        if not user.email_verified:
+            verification_email_sent = send_verification_email_with_cooldown(user)
+            response = Response(
+                {
+                    "detail": (
+                        "Verify your email before signing in. "
+                        "A verification link was sent if delivery is available."
+                    ),
+                    "verification_email_sent": verification_email_sent,
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+            response.delete_cookie(SOCIAL_NONCE_COOKIE, path="/api/auth/", samesite="Lax")
+            return response
 
         if not user.is_approved:
             response = Response(
-                {"detail": "Your verified email is linked to a learner account awaiting administrator approval."},
+                {"detail": f"Your verified email is linked to a {user.role} account awaiting administrator approval."},
                 status=status.HTTP_403_FORBIDDEN,
             )
             response.delete_cookie(SOCIAL_NONCE_COOKIE, path="/api/auth/", samesite="Lax")
@@ -628,9 +724,42 @@ class MyProfilePhotoView(APIView):
         return response
 
 
+class StudentProfilePhotoView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        responses={
+            (200, "image/*"): OpenApiTypes.BINARY,
+            404: None,
+        }
+    )
+    def get(self, request, student_id):
+        student = User.objects.filter(pk=student_id, role=Role.STUDENT).first()
+        if not student:
+            raise NotFound()
+
+        viewer_role = role_of(request.user)
+        if viewer_role == INSTRUCTOR:
+            can_view_photo = student.enrollments.filter(
+                course__instructor=request.user,
+            ).exists()
+        else:
+            can_view_photo = viewer_role == ADMIN
+        if not can_view_photo or not student.profile_photo:
+            raise NotFound()
+
+        response = FileResponse(
+            student.profile_photo.open("rb"),
+            content_type=guess_type(student.profile_photo.name)[0] or "application/octet-stream",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
 class ResendVerificationView(APIView):
     permission_classes = [permissions.AllowAny]
-    throttle_scope = "password_reset"
+    throttle_scope = "email_resend"
 
     @extend_schema(
         request=EmailActionSerializer,
@@ -640,14 +769,15 @@ class ResendVerificationView(APIView):
         serializer = EmailActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated_data = cast(EmailActionData, serializer.validated_data)
+        email = validated_data["email"]
         user = User.objects.filter(
-            email__iexact=validated_data["email"],
+            email__iexact=email,
             email_verified=False,
         ).filter(
             Q(is_active=True) | Q(is_approved=False),
         ).first()
         if user and user.has_usable_password():
-            send_verification_email(user)
+            send_verification_email_with_cooldown(user)
         return Response({
             "detail": "If an unverified account exists for that address, a verification link will be sent."
         })
@@ -666,12 +796,24 @@ class VerifyEmailView(APIView):
         serializer.is_valid(raise_exception=True)
         validated_data = cast(EmailTokenData, serializer.validated_data)
         user = _get_token_user(validated_data["uid"], include_inactive=True)
-        if not user or user.email_verified or not email_verification_token.check_token(
-            user, validated_data["token"]
-        ):
+        if not user:
             return Response({"detail": "This verification link is invalid or has expired."}, status=status.HTTP_400_BAD_REQUEST)
-        user.email_verified = True
-        user.save(update_fields=["email_verified"])
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(pk=user.pk).first()
+            if not user or user.email_verified or not email_verification_token.check_token(
+                user, validated_data["token"]
+            ):
+                return Response({"detail": "This verification link is invalid or has expired."}, status=status.HTTP_400_BAD_REQUEST)
+            user.email_verified = True
+            user.email_verification_method = EmailVerificationMethod.SELF
+            user.email_verified_at = timezone.now()
+            user.email_verified_by = None
+            user.save(update_fields=[
+                "email_verified",
+                "email_verification_method",
+                "email_verified_at",
+                "email_verified_by",
+            ])
         return Response({"detail": "Email address verified successfully."})
 
 

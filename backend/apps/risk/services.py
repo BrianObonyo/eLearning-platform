@@ -1,8 +1,7 @@
 """
 Early Warning Risk Classifier — service layer.
 
-This is the integration point described in risk_engine/README.md and the
-original risk-engine/INTEGRATION.md: a standalone, independently-trained
+This is the Django integration point for the standalone, independently-trained
 ML pipeline (XGBoost + SHAP) that scores a student's likelihood of
 falling behind from their trailing weekly PerformanceSnapshot history.
 
@@ -18,12 +17,11 @@ this later:
 - "top_factors" and "recommended_action" come straight out of the model
   package (real SHAP explanations, not a hardcoded rule list) — see
   risk_engine/src/predict.py for exactly how those are derived.
-- Per risk_engine/INTEGRATION.md section 6: this model's training labels
-  are currently synthetic. It demonstrates the pipeline end-to-end, but
-  should not be treated as authoritative for real academic decisions
-  until it's retrained on real outcome data and its precision/recall has
-  been checked on a held-out real cohort. Surface risk_level to
-  instructors as a *prompt to look closer*, not a verdict.
+- This model's training labels are currently synthetic. It demonstrates
+  the pipeline end-to-end, but should not be treated as authoritative for
+  real academic decisions until it's retrained on real outcome data and
+  its precision/recall has been checked on a held-out real cohort. Surface
+  risk_level to instructors as a *prompt to look closer*, not a verdict.
 """
 from __future__ import annotations
 

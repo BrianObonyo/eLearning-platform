@@ -121,6 +121,7 @@ class RunCodeView(APIView):
                     "stderr": serializers.CharField(allow_blank=True),
                     "exit_code": serializers.IntegerField(allow_null=True),
                     "timed_out": serializers.BooleanField(),
+                    "truncated": serializers.BooleanField(),
                 },
             ),
             503: inline_serializer(
@@ -141,11 +142,16 @@ class RunCodeView(APIView):
         result = _call_runner({"language": language, "code": code, "stdin": stdin}, RUN_READ_TIMEOUT)
         if result is None:
             return _unavailable()
+        stdout = result.get("stdout")
+        stderr = result.get("stderr")
         return Response({
-            "stdout": _trim(result.get("stdout")),
-            "stderr": _trim(result.get("stderr")),
+            "stdout": _trim(stdout),
+            "stderr": _trim(stderr),
             "exit_code": result.get("exit_code"),
             "timed_out": bool(result.get("timed_out")),
+            "truncated": bool(result.get("truncated"))
+            or (isinstance(stdout, str) and len(stdout) > MAX_OUTPUT_CHARS)
+            or (isinstance(stderr, str) and len(stderr) > MAX_OUTPUT_CHARS),
         })
 
 

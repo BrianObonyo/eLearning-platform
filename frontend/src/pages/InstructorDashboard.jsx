@@ -12,13 +12,14 @@ import {
 } from 'lucide-react'
 
 import DashboardLayout from '../components/DashboardLayout.jsx'
+import ProfilePhoto from '../components/ProfilePhoto.jsx'
 import GradeModal from '../components/GradeModal.jsx'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 import { useToast } from '../hooks/useToast.js'
 import { getCohortRisk } from '../api/risk.js'
 import {
-  Card, Donut, DonutLegend, Avatar, Pill, Skeleton, ErrorState, EmptyState,
+  Card, Donut, DonutLegend, Pill, Skeleton, ErrorState, EmptyState,
 } from '../components/charts.jsx'
 import { HeroTitle, CountUp } from '../components/fx.jsx'
 
@@ -30,6 +31,10 @@ const navItems = [
 ]
 
 const RISK_TONE = { high: 'r', medium: 'y', low: 'g' }
+
+function getStudentInitials(name) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+}
 
 export default function InstructorDashboard() {
   const navigate = useNavigate()
@@ -245,7 +250,13 @@ export default function InstructorDashboard() {
               {data.pending_submissions.length === 0 && <EmptyState message="Nothing waiting for review." />}
               {data.pending_submissions.map((s) => (
                 <div key={s.submission_id} className="dg-row">
-                  <Avatar name={s.student} />
+                  <ProfilePhoto
+                    photoPath={s.student_profile_photo}
+                    alt={`${s.student} profile photo`}
+                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                    fallback={getStudentInitials(s.student) || 'S'}
+                    fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-800"
+                  />
                   <div className="dg-g">
                     <b>{s.student}</b>
                     <small>{s.activity} · {s.course} · submitted {new Date(s.submitted_at).toLocaleDateString()}</small>
@@ -291,7 +302,13 @@ export default function InstructorDashboard() {
                 {risk?.scored?.length === 0 && <EmptyState message="Nobody has enough weekly history to score yet — check back after a couple of weeks of activity." />}
                 {risk?.scored?.slice(0, 8).map((s) => (
                   <div key={`${s.student_id}-${s.course_id}`} className="dg-row" style={{ alignItems: 'flex-start' }}>
-                    <Avatar name={s.student_name || String(s.student_id)} />
+                    <ProfilePhoto
+                      photoPath={s.student_profile_photo}
+                      alt={`${s.student_name || `Student ${s.student_id}`} profile photo`}
+                      className="h-10 w-10 shrink-0 rounded-full object-cover"
+                      fallback={getStudentInitials(s.student_name || '') || 'S'}
+                      fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-800"
+                    />
                     <div className="dg-g">
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                         <b>{s.student_name || `Student ${s.student_id}`}</b>
@@ -319,7 +336,13 @@ export default function InstructorDashboard() {
               {data.students_falling_behind.length === 0 && <EmptyState message="Nobody — everyone's been active this week." />}
               {data.students_falling_behind.map((s, i) => (
                 <div key={i} className="dg-row">
-                  <Avatar name={s.student} />
+                  <ProfilePhoto
+                    photoPath={s.student_profile_photo}
+                    alt={`${s.student} profile photo`}
+                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                    fallback={getStudentInitials(s.student) || 'S'}
+                    fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-800"
+                  />
                   <div className="dg-g">
                     <b>{s.student}</b>
                     <small>{s.course}</small>
