@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Gauge,
   LayoutDashboard,
+  ShieldAlert,
   UserCheck,
   Users,
 } from 'lucide-react'
@@ -26,6 +27,8 @@ import {
 } from '../components/charts.jsx'
 import { HeroTitle, CountUp } from '../components/fx.jsx'
 import { useToast } from '../hooks/useToast.js'
+import { useDashboardRefresh } from '../hooks/useDashboardRefresh.js'
+import { getCohortRisk } from '../api/risk.js'
 
 const navItems = [
   { to: '/dashboard/admin', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -42,8 +45,10 @@ export default function AdminDashboard() {
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [plan, setPlan] = useState(null)
+  const [risk, setRisk] = useState(null)
   const [error, setError] = useState('')
   const [planError, setPlanError] = useState('')
+  const [riskError, setRiskError] = useState('')
   const [loading, setLoading] = useState(true)
   const [approvingLearnerId, setApprovingLearnerId] = useState(null)
 
@@ -76,7 +81,10 @@ export default function AdminDashboard() {
   function fetchAll() {
     api
       .get('/dashboard/admin/')
-      .then(setData)
+      .then((result) => {
+        setData(result)
+        setError('')
+      })
       .catch((err) => {
         setData(null)
         setError(err.message || 'Unable to load platform data.')
@@ -84,10 +92,23 @@ export default function AdminDashboard() {
       .finally(() => setLoading(false))
 
     getAllocationPlan()
-      .then(setPlan)
+      .then((result) => {
+        setPlan(result)
+        setPlanError('')
+      })
       .catch((err) => {
         setPlan(null)
         setPlanError(err.message || 'Unable to load resource allocation data.')
+      })
+
+    getCohortRisk()
+      .then((result) => {
+        setRisk(result)
+        setRiskError('')
+      })
+      .catch((err) => {
+        setRisk(null)
+        setRiskError(err.message || 'Unable to load platform risk data.')
       })
   }
 
@@ -95,12 +116,14 @@ export default function AdminDashboard() {
     setLoading(true)
     setError('')
     setPlanError('')
+    setRiskError('')
     fetchAll()
   }
 
   useEffect(() => {
     fetchAll()
   }, [])
+  useDashboardRefresh(fetchAll)
 
   const quickActions = [
     { label: 'Students', subtitle: 'Monitor learners', href: '/dashboard/instructor/students', icon: Users },
@@ -117,6 +140,14 @@ export default function AdminDashboard() {
     if (!data || !data.total_students) return null
     return Math.min(100, Math.round((enrolledStudentCount / data.total_students) * 100))
   }, [data, enrolledStudentCount])
+  const riskCounts = useMemo(() => {
+    if (!risk?.scored) return null
+    return {
+      high: risk.scored.filter((student) => student.risk_level === 'high').length,
+      medium: risk.scored.filter((student) => student.risk_level === 'medium').length,
+      low: risk.scored.filter((student) => student.risk_level === 'low').length,
+    }
+  }, [risk])
 
   return (
     <DashboardLayout navItems={navItems} user={{ name: auth?.email || 'Admin' }} weeklyGoal={enrollmentCoverage ?? 0} role="admin">
@@ -163,6 +194,46 @@ export default function AdminDashboard() {
                 </button>
               ))}
             </div>
+
+            <section className="dg-card dg-c12" aria-labelledby="admin-risk-heading">
+              <div className="dg-ch">
+                <div>
+                  <h2 id="admin-risk-heading">Early warning overview</h2>
+                  <div className="dg-sub">Experimental model signal trained on synthetic data; use as a review aid, not a decision.</div>
+                </div>
+                <ShieldAlert size={18} style={{ color: 'var(--acc)' }} />
+              </div>
+              {riskError && <ErrorState message={riskError} onRetry={load} />}
+              {!riskError && !riskCounts && <Skeleton height={100} />}
+              {riskCounts && (
+                <>
+                  <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+                    <div className="rounded-xl bg-rose-50 p-3">
+                      <strong className="block text-xl text-rose-800">{riskCounts.high}</strong>
+                      <span className="text-xs text-rose-800">High risk</span>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-3">
+                      <strong className="block text-xl text-amber-800">{riskCounts.medium}</strong>
+                      <span className="text-xs text-amber-800">Medium</span>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 p-3">
+                      <strong className="block text-xl text-emerald-800">{riskCounts.low}</strong>
+                      <span className="text-xs text-emerald-800">On track</span>
+                    </div>
+                  </div>
+                  {risk.scored.slice(0, 5).map((student) => (
+                    <div key={`${student.student_id}-${student.course_id}`} className="dg-row">
+                      <div className="dg-g">
+                        <b>{student.student_name || `Student ${student.student_id}`}</b>
+                        <small>{student.course_title || 'Course'}</small>
+                      </div>
+                      <Pill tone={PRIORITY_TONE[student.risk_level]}>{student.risk_level} risk</Pill>
+                    </div>
+                  ))}
+                  {risk.scored.length === 0 && <EmptyState message="There are no students with enough weekly history to score yet." />}
+                </>
+              )}
+            </section>
 
             <div className="dg-grid">
               <div className="dg-card dg-kpi dg-c3">

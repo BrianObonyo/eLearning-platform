@@ -122,6 +122,9 @@ class RiskEngine:
     def _top_factors(self, feat: dict, n: int = 3) -> list[str]:
         row = np.array([features_to_row(feat)])
         shap_values = self._explainer.shap_values(row)[0]
+        return self._rank_top_factors(shap_values, n)
+
+    def _rank_top_factors(self, shap_values, n: int = 3) -> list[str]:
         # positive SHAP = pushed risk up, negative = pushed risk down
         ranked = sorted(zip(FEATURE_COLUMNS, shap_values), key=lambda t: abs(t[1]), reverse=True)
         factors = []
@@ -129,6 +132,18 @@ class RiskEngine:
             bad_explanation, good_explanation = FEATURE_EXPLANATIONS[col]
             factors.append(bad_explanation if value > 0 else good_explanation)
         return factors
+
+    def _risk_card(self, feat: dict, probability: float, shap_values) -> dict:
+        risk_level = self._risk_level(probability)
+        return {
+            "student_id": feat["_student_id"],
+            "course_id": feat["_course_id"],
+            "student_health_score": int(round((1 - probability) * 100)),
+            "risk_level": risk_level,
+            "risk_probability": round(probability, 3),
+            "top_factors": self._rank_top_factors(shap_values),
+            "recommended_action": _recommend_action(risk_level, feat),
+        }
 
     def score_student(self, snapshots: list[dict]) -> dict:
         if len(snapshots) < MIN_HISTORY_WEEKS:
@@ -142,29 +157,36 @@ class RiskEngine:
 
         row = np.array([features_to_row(feat)])
         probability = float(self.model.predict_proba(row)[0, 1])
-        risk_level = self._risk_level(probability)
-        health_score = int(round((1 - probability) * 100))
-
-        return {
-            "student_id": feat["_student_id"],
-            "course_id": course_id,
-            "student_health_score": health_score,
-            "risk_level": risk_level,
-            "risk_probability": round(probability, 3),
-            "top_factors": self._top_factors(feat),
-            "recommended_action": _recommend_action(risk_level, feat),
-        }
+        shap_values = self._explainer.shap_values(row)[0]
+        return self._risk_card(feat, probability, shap_values)
 
     def score_many(self, snapshots_by_student: dict[str, list[dict]]) -> CohortRiskScores:
         """Convenience batch wrapper — e.g. for a nightly job that scores
         an entire cohort at once. Students without enough history are
         skipped; errors while scoring valid histories are allowed to surface."""
-        results, skipped = [], []
+        features, skipped = [], []
         for student_id, snaps in snapshots_by_student.items():
             if len(snaps) < MIN_HISTORY_WEEKS:
                 skipped.append(student_id)
                 continue
-            results.append(self.score_student(snaps))
+            course_id = snaps[-1].get("course_id")
+            features.append(
+                build_features(
+                    snaps,
+                    class_avg_composite_score=self.class_avg.get(course_id),
+                )
+            )
+
+        if not features:
+            return {"scored": [], "skipped_insufficient_history": skipped}
+
+        rows = np.array([features_to_row(feat) for feat in features])
+        probabilities = self.model.predict_proba(rows)[:, 1]
+        shap_values = np.asarray(self._explainer.shap_values(rows))
+        results = [
+            self._risk_card(feat, float(probability), shap_values[index])
+            for index, (feat, probability) in enumerate(zip(features, probabilities))
+        ]
         results.sort(key=lambda r: r["risk_probability"], reverse=True)
         return {"scored": results, "skipped_insufficient_history": skipped}
 

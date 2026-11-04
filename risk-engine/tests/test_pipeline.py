@@ -5,8 +5,9 @@ Run with: pytest tests/ (from the risk-engine/ root, after training a model)
 import pathlib
 import sys
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
@@ -64,29 +65,60 @@ def test_improving_student_shows_positive_trend():
 
 def test_score_many_returns_cohort_envelope_and_skips_short_histories():
     engine = RiskEngine.__new__(RiskEngine)
+    engine.class_avg = {}
+    engine.thresholds = {"medium": 0.2, "high": 0.6}
     valid_snapshots = [_snapshot(week) for week in range(3)]
-    scored_card = {"student_id": "STU-TEST", "risk_probability": 0.4}
+    engine.model = SimpleNamespace(
+        predict_proba=lambda rows: np.array([[0.6, 0.4] for _ in rows]),
+    )
+    engine._explainer = SimpleNamespace(
+        shap_values=lambda rows: [[0.0] * len(FEATURE_COLUMNS) for _ in rows],
+    )
 
-    with patch.object(engine, "score_student", return_value=scored_card) as score_student:
-        result = engine.score_many({
-            "STU-TEST": valid_snapshots,
-            "STU-NEW": valid_snapshots[:2],
-        })
+    result = engine.score_many({
+        "STU-TEST": valid_snapshots,
+        "STU-NEW": valid_snapshots[:2],
+    })
 
-    assert result == {
-        "scored": [scored_card],
-        "skipped_insufficient_history": ["STU-NEW"],
-    }
-    score_student.assert_called_once_with(valid_snapshots)
+    assert result["skipped_insufficient_history"] == ["STU-NEW"]
+    assert len(result["scored"]) == 1
+    assert result["scored"][0]["student_id"] == "STU-TEST"
+    assert result["scored"][0]["risk_probability"] == 0.4
 
 
 def test_score_many_does_not_hide_invalid_snapshot_errors():
     engine = RiskEngine.__new__(RiskEngine)
+    engine.class_avg = {}
     valid_length_snapshots = [_snapshot(week) for week in range(3)]
 
-    with patch.object(engine, "score_student", side_effect=ValueError("invalid snapshot")):
+    with patch("predict.build_features", side_effect=ValueError("invalid snapshot")):
         with pytest.raises(ValueError, match="invalid snapshot"):
             engine.score_many({"STU-TEST": valid_length_snapshots})
+
+
+def test_score_many_runs_model_and_explainer_once_for_the_whole_cohort():
+    engine = RiskEngine.__new__(RiskEngine)
+    engine.class_avg = {}
+    engine.thresholds = {"medium": 0.2, "high": 0.6}
+    model = SimpleNamespace(
+        predict_proba=MagicMock(return_value=np.array([[0.7, 0.3], [0.2, 0.8]])),
+    )
+    explainer = SimpleNamespace(
+        shap_values=MagicMock(
+            side_effect=lambda rows: np.zeros((len(rows), len(FEATURE_COLUMNS))),
+        ),
+    )
+    engine.model = model
+    engine._explainer = explainer
+
+    result = engine.score_many({
+        "STU-A": [_snapshot(week, student_id="STU-A") for week in range(3)],
+        "STU-B": [_snapshot(week, student_id="STU-B") for week in range(3)],
+    })
+
+    model.predict_proba.assert_called_once()
+    explainer.shap_values.assert_called_once()
+    assert [card["student_id"] for card in result["scored"]] == ["STU-B", "STU-A"]
 
 
 def test_risk_level_uses_inclusive_data_derived_boundaries():

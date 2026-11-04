@@ -8,6 +8,7 @@ import LearningPath from '../components/LearningPath.jsx'
 import { fetchStudentDashboardData } from '../api/dashboardData.js'
 import { useAuth } from '../context/useAuth.js'
 import { api } from '../lib/api.js'
+import { useDashboardRefresh } from '../hooks/useDashboardRefresh.js'
 
 const navItems = [
   { to: '/dashboard/student', label: 'Dashboard', icon: BookOpen, end: true, group: 'Overview' },
@@ -26,6 +27,12 @@ function displayName(student, auth) {
 
 function formatDeadline(value) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function formatLastActivity(value) {
+  return value
+    ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : 'No recorded learning activity yet'
 }
 
 function greetingForHour(hour) {
@@ -52,6 +59,7 @@ export default function StudentDashboard() {
       .then((result) => {
         if (cancelled) return
         setData(result)
+        setError('')
         setSelectedCourseId((current) => current || result.current_course?.course_id || null)
         setLoading(false)
 
@@ -74,11 +82,13 @@ export default function StudentDashboard() {
       .catch((err) => {
         if (cancelled) return
         setData(null)
+        setLoading(false)
         setError(err.message || 'Unable to load learning progress.')
       })
 
     return () => { cancelled = true }
   }, [reloadKey])
+  useDashboardRefresh(() => setReloadKey((key) => key + 1))
 
   const courses = data?.enrolled_courses || []
   const course = courses.find((item) => item.course_id === selectedCourseId) || data?.current_course || null
@@ -177,6 +187,7 @@ export default function StudentDashboard() {
             <p className="student-dashboard-eyebrow text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">Learning overview</p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">Your learning</h1>
             <p className="mt-1.5 text-sm text-slate-600">A clear view of your courses, progress, and what to do next.</p>
+            <p className="mt-1 text-xs text-slate-500">Last recorded learning activity: {formatLastActivity(data?.last_activity_at)}</p>
           </div>
           {courses.length > 1 && (
             <label className="grid gap-1 text-xs font-semibold text-slate-600">

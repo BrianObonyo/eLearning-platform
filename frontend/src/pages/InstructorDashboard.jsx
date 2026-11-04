@@ -17,6 +17,7 @@ import GradeModal from '../components/GradeModal.jsx'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 import { useToast } from '../hooks/useToast.js'
+import { useDashboardRefresh } from '../hooks/useDashboardRefresh.js'
 import { getCohortRisk } from '../api/risk.js'
 import {
   Card, Donut, DonutLegend, Pill, Skeleton, ErrorState, EmptyState,
@@ -34,6 +35,12 @@ const RISK_TONE = { high: 'r', medium: 'y', low: 'g' }
 
 function getStudentInitials(name) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+}
+
+function formatLastActivity(value) {
+  return value
+    ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : 'No recorded activity'
 }
 
 export default function InstructorDashboard() {
@@ -57,7 +64,10 @@ export default function InstructorDashboard() {
 
   function fetchAll() {
     api.get('/dashboard/instructor/')
-      .then(setData)
+      .then((result) => {
+        setData(result)
+        setError('')
+      })
       .catch((err) => {
         setData(null)
         setError(err.message || 'Unable to load instructor data.')
@@ -85,6 +95,7 @@ export default function InstructorDashboard() {
   useEffect(() => {
     fetchAll()
   }, [])
+  useDashboardRefresh(fetchAll)
 
   const selectedCertificateCourse = certificateCourseId || String(data?.my_courses?.[0]?.id || '')
 
@@ -332,10 +343,10 @@ export default function InstructorDashboard() {
 
             <Card span={12} className="instructor-falling-list">
               <h3>Students falling behind</h3>
-              <div className="dg-sub">No completed activity in the last 7 days — a simpler, immediate signal alongside the risk model above</div>
+              <div className="dg-sub">No recorded learning activity in the last 7 days — alongside the risk model above</div>
               {data.students_falling_behind.length === 0 && <EmptyState message="Nobody — everyone's been active this week." />}
-              {data.students_falling_behind.map((s, i) => (
-                <div key={i} className="dg-row">
+              {data.students_falling_behind.map((s) => (
+                <div key={`${s.student_id}-${s.course}`} className="dg-row">
                   <ProfilePhoto
                     photoPath={s.student_profile_photo}
                     alt={`${s.student} profile photo`}
@@ -345,7 +356,7 @@ export default function InstructorDashboard() {
                   />
                   <div className="dg-g">
                     <b>{s.student}</b>
-                    <small>{s.course}</small>
+                    <small>{s.course} · Last recorded: {formatLastActivity(s.last_activity_at)}</small>
                   </div>
                   <Pill tone="y">Inactive 7d+</Pill>
                 </div>
