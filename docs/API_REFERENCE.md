@@ -333,7 +333,7 @@ and optional deadline fields. Submitted code and assignment work use
 ## Enrollment
 
 ### `GET /api/enrollments/` 🔒 — Any
-Students see only their own enrollments. Instructors/admins can filter
+Students see only their active enrollments. Instructors/admins can filter
 with `?course={id}` to see everyone enrolled in a course they teach.
 
 ### `POST /api/enrollments/` 🔒 — Student only
@@ -348,6 +348,22 @@ mode. `student` is set automatically.
 ### `DELETE /api/enrollments/{id}/` 🔒 — Student only
 Students may unenroll only from their own courses. This revokes course access
 but preserves submissions, grades, quiz attempts, and progress records.
+
+### `POST /api/enrollments/{id}/status/` 🔒 — Instructor/Admin
+Deactivate or restore course access without deleting the enrollment or the
+student's course data. Instructors may only manage enrollments in courses
+they teach; administrators may manage any enrollment. A student's access to
+other courses is unchanged.
+
+Request:
+```json
+{ "is_active": false }
+```
+
+The response is the updated enrollment, including its `is_active` state.
+Students cannot deactivate or restore their own course access through this
+endpoint. Administrators can separately suspend or reactivate a whole account
+from the account review page.
 
 ### `GET /api/live-sessions/` 🔒 — Student, instructor, or admin
 Students see upcoming sessions only for courses where they selected

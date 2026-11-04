@@ -189,7 +189,9 @@ def recommend_for_student(student) -> list[dict]:
     from apps.enrollment.models import Enrollment
 
     results = []
-    for enrollment in Enrollment.objects.filter(student=student).select_related("course"):
+    for enrollment in Enrollment.objects.filter(
+        student=student, is_active=True
+    ).select_related("course"):
         rec = recommend_for_course(student, enrollment.course)
         if rec is not None:
             results.append(rec)

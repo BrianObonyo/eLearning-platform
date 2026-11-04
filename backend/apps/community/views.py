@@ -100,6 +100,7 @@ class DiscussionThreadViewSet(viewsets.ModelViewSet):
         if role == STUDENT:
             enrolled_course_ids = Enrollment.objects.filter(
                 student=user,
+                is_active=True,
                 course__status="published",
             ).values_list("course_id", flat=True)
             threads = threads.filter(course_id__in=enrolled_course_ids)
@@ -115,7 +116,7 @@ class DiscussionThreadViewSet(viewsets.ModelViewSet):
         role = role_of(user)
         course = serializer.validated_data["course"]
         if role == STUDENT and not Enrollment.objects.filter(
-            student=user, course=course
+            student=user, course=course, is_active=True
         ).exists():
             raise PermissionDenied("Enroll in this course before posting.")
         if role == INSTRUCTOR and course.instructor_id != user.id:

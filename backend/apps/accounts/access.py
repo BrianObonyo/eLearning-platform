@@ -33,7 +33,9 @@ def teaches(user, course):
 
 def is_enrolled(user, course):
     from apps.enrollment.models import Enrollment
-    return role_of(user) == STUDENT and Enrollment.objects.filter(student=user, course=course).exists()
+    return role_of(user) == STUDENT and Enrollment.objects.filter(
+        student=user, course=course, is_active=True
+    ).exists()
 
 
 def can_view_course(user, course):
@@ -63,6 +65,7 @@ def scope_by_course(qs, user, course_lookup):
         return qs.filter(
             **{
                 f"{course_lookup}__enrollments__student": user,
+                f"{course_lookup}__enrollments__is_active": True,
                 f"{course_lookup}__status": "published",
             }
         ).distinct()

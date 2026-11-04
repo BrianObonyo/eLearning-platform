@@ -154,7 +154,9 @@ class StudentCourseRiskView(APIView):
         except Course.DoesNotExist:
             raise NotFound()
         require_teaches(request.user, course)
-        if not Enrollment.objects.filter(student_id=student_id, course=course).exists():
+        if not Enrollment.objects.filter(
+            student_id=student_id, course=course, is_active=True
+        ).exists():
             raise NotFound()
         try:
             card = services.score_student(student_id, course_id)

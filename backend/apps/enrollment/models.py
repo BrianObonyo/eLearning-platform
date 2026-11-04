@@ -18,6 +18,7 @@ class Enrollment(models.Model):
         choices=LearningMode.choices,
         default=LearningMode.SELF_PACED,
     )
+    is_active = models.BooleanField(default=True)
     enrolled_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

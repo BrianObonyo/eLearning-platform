@@ -165,7 +165,7 @@ class StudentDashboardView(APIView):
     def get(self, request):
         student = request.user
         enrollments = list(Enrollment.objects.filter(
-            student=student, course__status=Course.Status.PUBLISHED
+            student=student, is_active=True, course__status=Course.Status.PUBLISHED
         ).select_related("course"))
         course_ids = [enrollment.course_id for enrollment in enrollments]
         modules_by_course = {}
@@ -275,6 +275,7 @@ class StudentDashboardView(APIView):
         upcoming_activities = (
             Activity.objects.filter(
                 lesson__module__course__enrollments__student=student,
+                lesson__module__course__enrollments__is_active=True,
                 lesson__module_id__in=unlocked_module_ids,
                 deadline__gte=timezone.now(),
             )
@@ -389,7 +390,8 @@ class InstructorDashboardView(APIView):
         cutoff = timezone.now() - timedelta(days=7)
         falling_behind = []
         enrollments = list(
-            Enrollment.objects.filter(course_id__in=course_ids).select_related("student", "course")
+            Enrollment.objects.filter(course_id__in=course_ids, is_active=True)
+            .select_related("student", "course")
         )
         student_ids = {enrollment.student_id for enrollment in enrollments}
         latest_activity = latest_activity_by_student_course(
@@ -478,7 +480,8 @@ class AdminDashboardView(APIView):
         registered_students = []
         for student in students:
             enrolled_courses = list(
-                student.enrollments.select_related("course").order_by("course__title").values(
+                student.enrollments.filter(is_active=True)
+                .select_related("course").order_by("course__title").values(
                     "course_id", "course__title"
                 )
             )
@@ -502,7 +505,7 @@ class AdminDashboardView(APIView):
             "total_students": students.count(),
             "total_instructors": User.objects.filter(role="instructor").count(),
             "total_courses": Course.objects.count(),
-            "active_enrollments": Enrollment.objects.count(),
+            "active_enrollments": Enrollment.objects.filter(is_active=True).count(),
             "pending_submissions": Submission.objects.filter(status=SubmissionStatus.SUBMITTED).count(),
             "registered_students": registered_students,
             "pending_learner_approvals": [

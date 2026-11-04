@@ -95,7 +95,10 @@ def score_course_cohort(course_id: int) -> dict:
     from apps.enrollment.models import Enrollment
 
     User = get_user_model()
-    student_ids = list(Enrollment.objects.filter(course_id=course_id).values_list("student_id", flat=True))
+    student_ids = list(
+        Enrollment.objects.filter(course_id=course_id, is_active=True)
+        .values_list("student_id", flat=True)
+    )
     if not student_ids:
         return {"scored": [], "skipped_insufficient_history": []}
 

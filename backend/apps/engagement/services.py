@@ -80,6 +80,7 @@ def create_due_live_session_reminders(student):
     now = timezone.now()
     course_ids = Enrollment.objects.filter(
         student=student,
+        is_active=True,
         learning_mode=Enrollment.LearningMode.INSTRUCTOR_LED,
     ).values_list("course_id", flat=True)
     sessions = LiveSession.objects.filter(
@@ -184,7 +185,9 @@ def record_activity_completion(student, activity):
 
     activity_count = ActivityCompletion.objects.filter(student=student).count()
     completed_courses = sum(
-        1 for enrollment in Enrollment.objects.filter(student=student).select_related("course")
+        1 for enrollment in Enrollment.objects.filter(
+            student=student, is_active=True
+        ).select_related("course")
         if enrollment.course.modules.exists() and is_course_complete(student, enrollment.course)
     )
     _award_achievements(student, {

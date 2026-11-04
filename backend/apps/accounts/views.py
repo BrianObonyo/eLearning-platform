@@ -742,6 +742,7 @@ class StudentProfilePhotoView(APIView):
         if viewer_role == INSTRUCTOR:
             can_view_photo = student.enrollments.filter(
                 course__instructor=request.user,
+                is_active=True,
             ).exists()
         else:
             can_view_photo = viewer_role == ADMIN

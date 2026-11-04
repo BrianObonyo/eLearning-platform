@@ -40,6 +40,7 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
         if role == STUDENT:
             qs = qs.filter(
                 course__enrollments__student=user,
+                course__enrollments__is_active=True,
                 course__enrollments__learning_mode=Enrollment.LearningMode.INSTRUCTOR_LED,
                 starts_at__gte=timezone.now(),
             ).distinct()

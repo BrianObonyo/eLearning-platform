@@ -77,11 +77,9 @@ class RoleGateTests(Base):
         r = self.as_().post("/api/auth/register/", {
             "username": "sneaky", "email": "s@example.com", "password": "Str0ng-pass-word", "role": "admin", "is_staff": True,
         }, format="json")
-        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.status_code, 400)
         from apps.accounts.models import User
-        u = User.objects.get(username="sneaky")
-        self.assertEqual(u.role, "student")
-        self.assertFalse(u.is_staff or u.is_superuser)
+        self.assertFalse(User.objects.filter(username="sneaky").exists())
 
 
 class StudentProfilePhotoAccessTests(Base):

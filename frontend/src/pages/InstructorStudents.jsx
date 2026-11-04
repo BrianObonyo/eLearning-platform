@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { BookOpen, ChevronLeft, ChevronRight, Download, FileCheck, LayoutDashboard, Mail, Search, Users } from 'lucide-react'
+import { Ban, BookOpen, ChevronLeft, ChevronRight, Download, FileCheck, LayoutDashboard, Mail, Search, UserCheck, Users } from 'lucide-react'
 import DashboardLayout from '../components/DashboardLayout.jsx'
 import ExpandableList from '../components/ExpandableList.jsx'
 import ProfilePhoto from '../components/ProfilePhoto.jsx'
@@ -49,6 +49,7 @@ export default function InstructorStudents() {
   const [enrollmentFilter, setEnrollmentFilter] = useState('all')
   const [page, setPage] = useState(1)
   const [selectedStudentIds, setSelectedStudentIds] = useState([])
+  const [enrollmentActionId, setEnrollmentActionId] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -147,6 +148,30 @@ export default function InstructorStudents() {
       return
     }
     api.get(`/enrollments/?course=${id}`).then(setEnrollments).catch((err) => setError(err.message))
+  }
+
+  async function setEnrollmentActive(enrollment) {
+    const isActive = !enrollment.is_active
+    const studentName = enrollment.student_name || enrollment.student_email || 'This student'
+    const courseName = enrollment.course_detail?.title || 'this course'
+    const action = isActive ? 'restore' : 'deactivate'
+    if (!window.confirm(
+      isActive
+        ? `Restore ${studentName}'s access to ${courseName}?`
+        : `Deactivate ${studentName}'s access to ${courseName}? Their account and course data will be preserved.`,
+    )) return
+
+    setEnrollmentActionId(enrollment.id)
+    setError('')
+    try {
+      const updated = await api.post(`/enrollments/${enrollment.id}/status/`, { is_active: isActive })
+      setEnrollments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      toast(`${studentName}'s access to ${courseName} was ${isActive ? 'restored' : 'deactivated'}.`, 'success')
+    } catch (err) {
+      setError(err.message || `Unable to ${action} this student's course access.`)
+    } finally {
+      setEnrollmentActionId(null)
+    }
   }
 
   return (
@@ -430,7 +455,34 @@ export default function InstructorStudents() {
                         <p className="text-xs text-text-dim">{enrollment.student_email}</p>
                       </div>
                     </div>
-                    <p className="text-xs text-text-dim">Enrolled {new Date(enrollment.enrolled_at).toLocaleDateString()}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        enrollment.is_active
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'bg-amber-50 text-amber-800'
+                      }`}>
+                        {enrollment.is_active ? 'Active' : 'Deactivated'}
+                      </span>
+                      <p className="text-xs text-text-dim">Enrolled {new Date(enrollment.enrolled_at).toLocaleDateString()}</p>
+                      <button
+                        type="button"
+                        onClick={() => void setEnrollmentActive(enrollment)}
+                        disabled={enrollmentActionId === enrollment.id}
+                        aria-label={`${enrollment.is_active ? 'Deactivate' : 'Restore'} ${enrollment.student_name || enrollment.student_email}'s access to this course`}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:cursor-wait disabled:opacity-60 ${
+                          enrollment.is_active
+                            ? 'border-amber-200 text-amber-800 hover:bg-amber-50'
+                            : 'border-emerald-200 text-emerald-800 hover:bg-emerald-50'
+                        }`}
+                      >
+                        {enrollment.is_active
+                          ? <Ban size={14} aria-hidden="true" />
+                          : <UserCheck size={14} aria-hidden="true" />}
+                        {enrollmentActionId === enrollment.id
+                          ? 'Saving…'
+                          : enrollment.is_active ? 'Deactivate access' : 'Restore access'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </ExpandableList>

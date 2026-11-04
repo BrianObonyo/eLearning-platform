@@ -22,6 +22,9 @@ class EnrollmentSerializer(serializers.ModelSerializer):
         model = Enrollment
         fields = [
             "id", "student", "student_name", "student_email", "student_profile_photo", "course",
-            "course_detail", "learning_mode", "enrolled_at",
+            "course_detail", "learning_mode", "is_active", "enrolled_at",
         ]
-        read_only_fields = ["student", "student_name", "student_email", "course_detail", "enrolled_at"]
+        read_only_fields = [
+            "student", "student_name", "student_email", "course_detail",
+            "is_active", "enrolled_at",
+        ]

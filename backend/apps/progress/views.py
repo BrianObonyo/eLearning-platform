@@ -253,7 +253,9 @@ class LessonVideoSummaryView(APIView):
         from apps.enrollment.models import Enrollment
         progress = {vp.student_id: vp for vp in VideoProgress.objects.filter(lesson=lesson)}
         rows = []
-        for e in Enrollment.objects.filter(course=lesson.module.course).select_related("student"):
+        for e in Enrollment.objects.filter(
+            course=lesson.module.course, is_active=True
+        ).select_related("student"):
             vp = progress.get(e.student_id)
             rows.append({
                 "student_id": e.student_id,

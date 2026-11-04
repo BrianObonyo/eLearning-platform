@@ -92,6 +92,15 @@ class ScoreCourseCohortTests(TestCase):
         self.assertEqual(result, {"scored": [], "skipped_insufficient_history": []})
         mock_get_engine.assert_not_called()
 
+    @patch("apps.risk.services.get_engine")
+    def test_deactivated_course_enrollment_is_not_scored(self, mock_get_engine):
+        Enrollment.objects.filter(student=self.student, course=self.course).update(is_active=False)
+
+        result = services.score_course_cohort(self.course.id)
+
+        self.assertEqual(result, {"scored": [], "skipped_insufficient_history": []})
+        mock_get_engine.assert_not_called()
+
 
 class AdminRiskAvailabilityTests(TestCase):
     @patch("apps.risk.views.services.score_course_cohort", side_effect=services.RiskModelUnavailable)

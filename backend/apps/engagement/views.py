@@ -88,7 +88,8 @@ class StudentEngagementView(APIView):
         completed_courses = sum(
             1
             for enrollment in Enrollment.objects.filter(
-                student=request.user
+                student=request.user,
+                is_active=True,
             ).select_related("course")
             if enrollment.course.modules.exists()
             and is_course_complete(request.user, enrollment.course)
@@ -427,7 +428,7 @@ class IssueCertificateView(APIView):
             student = User.objects.get(pk=request.data.get("student_id"), role=STUDENT)
         except (User.DoesNotExist, TypeError, ValueError):
             raise NotFound("Student not found.")
-        if not student.enrollments.filter(course=course).exists():
+        if not student.enrollments.filter(course=course, is_active=True).exists():
             raise NotFound("Student is not enrolled in this course.")
         try:
             certificate, _ = issue_certificate(student, course)
