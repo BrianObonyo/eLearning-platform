@@ -12,8 +12,77 @@ from apps.enrollment.models import Enrollment
 from apps.progress.models import ActivityCompletion
 from apps.quizzes.models import Quiz, QuizAttempt
 from apps.dashboards.models import PerformanceSnapshot
+from apps.submissions.models import Submission
 
 User = get_user_model()
+
+
+class DashboardActivityFreshnessTests(TestCase):
+    def setUp(self):
+        self.instructor = User.objects.create_user(
+            username="activity-instructor",
+            email="activity-instructor@example.com",
+            password="test-pass",
+            role="instructor",
+        )
+        self.student = User.objects.create_user(
+            username="activity-student",
+            email="activity-student@example.com",
+            password="test-pass",
+            role="student",
+        )
+        self.course = Course.objects.create(title="Activity course", instructor=self.instructor)
+        self.module = Module.objects.create(course=self.course, title="Module", order=1)
+        self.lesson = Lesson.objects.create(module=self.module, title="Lesson", order=1)
+        self.activity = Activity.objects.create(
+            lesson=self.lesson,
+            activity_type=ActivityType.ASSIGNMENT,
+            title="Assignment",
+            max_score=100,
+        )
+        Enrollment.objects.create(student=self.student, course=self.course)
+
+    def test_recent_assignment_submission_counts_as_recent_activity(self):
+        Submission.objects.create(
+            student=self.student,
+            activity=self.activity,
+            content="Submitted work",
+        )
+        client = APIClient()
+        client.force_authenticate(user=self.instructor)
+
+        response = client.get("/api/dashboard/instructor/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["students_falling_behind"], [])
+
+    def test_student_dashboard_returns_latest_learning_activity(self):
+        quiz_activity = Activity.objects.create(
+            lesson=self.lesson,
+            activity_type=ActivityType.QUIZ,
+            title="Quiz",
+            max_score=100,
+        )
+        quiz = Quiz.objects.create(activity=quiz_activity)
+        QuizAttempt.objects.create(
+            student=self.student,
+            quiz=quiz,
+            attempt_number=1,
+            answers={},
+            score=90,
+            total_marks=100,
+            percentage=90,
+            passed=True,
+        )
+        self.course.status = Course.Status.PUBLISHED
+        self.course.save(update_fields=["status"])
+        client = APIClient()
+        client.force_authenticate(user=self.student)
+
+        response = client.get("/api/dashboard/student/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNotNone(response.data["last_activity_at"])
 
 
 class PerformanceSnapshotTests(TestCase):

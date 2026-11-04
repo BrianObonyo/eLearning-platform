@@ -26,7 +26,11 @@ this later:
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
+
+from django.db.models import F, Window
+from django.db.models.functions import RowNumber
 
 RISK_ENGINE_SRC = Path(__file__).resolve().parent.parent.parent / "risk_engine" / "src"
 if str(RISK_ENGINE_SRC) not in sys.path:
@@ -36,6 +40,16 @@ from predict import RiskEngine  # noqa: E402  (path must be set up first)
 from schema import MIN_HISTORY_WEEKS  # noqa: E402
 
 _engine: RiskEngine | None = None
+_engine_lock = threading.Lock()
+
+_SNAPSHOT_FIELDS = (
+    "student_id", "course_id", "week_start",
+    "quiz_avg", "assignment_avg", "exam_avg", "completion_rate",
+    "retries", "deadlines_missed", "login_count", "active_days",
+    "time_spent_minutes", "video_watch_minutes", "content_consumed_pct",
+    "attendance_rate", "late_submissions", "inactivity_streak_days",
+    "resources_opened", "skipped_lessons",
+)
 
 
 class RiskModelUnavailable(Exception):
@@ -45,10 +59,12 @@ class RiskModelUnavailable(Exception):
 def get_engine() -> RiskEngine:
     global _engine
     if _engine is None:
-        try:
-            _engine = RiskEngine()
-        except Exception as error:
-            raise RiskModelUnavailable("The risk model could not be loaded.") from error
+        with _engine_lock:
+            if _engine is None:
+                try:
+                    _engine = RiskEngine()
+                except Exception as error:
+                    raise RiskModelUnavailable("The risk model could not be loaded.") from error
     return _engine
 
 
@@ -57,17 +73,10 @@ def _snapshots_for(student_id: int, course_id: int, weeks: int = 12) -> list[dic
 
     rows = list(
         PerformanceSnapshot.objects.filter(student_id=student_id, course_id=course_id)
-        .order_by("week_start")
-        .values(
-            "student_id", "course_id", "week_start",
-            "quiz_avg", "assignment_avg", "exam_avg", "completion_rate",
-            "retries", "deadlines_missed", "login_count", "active_days",
-            "time_spent_minutes", "video_watch_minutes", "content_consumed_pct",
-            "attendance_rate", "late_submissions", "inactivity_streak_days",
-            "resources_opened", "skipped_lessons",
-        )
+        .order_by("-week_start")
+        .values(*_SNAPSHOT_FIELDS)[:weeks]
     )
-    return rows[-weeks:]
+    return rows[::-1]
 
 
 def score_student(student_id: int, course_id: int) -> dict | None:
@@ -87,9 +96,31 @@ def score_course_cohort(course_id: int) -> dict:
 
     User = get_user_model()
     student_ids = list(Enrollment.objects.filter(course_id=course_id).values_list("student_id", flat=True))
-    snapshots_by_student = {
-        str(sid): _snapshots_for(sid, course_id) for sid in student_ids
-    }
+    if not student_ids:
+        return {"scored": [], "skipped_insufficient_history": []}
+
+    from apps.dashboards.models import PerformanceSnapshot
+
+    snapshots_by_student = {str(student_id): [] for student_id in student_ids}
+    recent_snapshots = (
+        PerformanceSnapshot.objects.filter(
+            student_id__in=student_ids,
+            course_id=course_id,
+        )
+        .annotate(
+            snapshot_rank=Window(
+                expression=RowNumber(),
+                partition_by=[F("student_id")],
+                order_by=F("week_start").desc(),
+            )
+        )
+        .filter(snapshot_rank__lte=12)
+        .order_by("student_id", "week_start")
+        .values(*_SNAPSHOT_FIELDS)
+    )
+    for snapshot in recent_snapshots:
+        snapshots_by_student[str(snapshot["student_id"])].append(snapshot)
+
     result = get_engine().score_many(snapshots_by_student)
 
     names = {

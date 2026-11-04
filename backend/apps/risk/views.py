@@ -11,6 +11,8 @@ context an instructor has is more likely to demoralize than help).
 """
 import logging
 
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import permissions, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -30,6 +32,7 @@ from . import services
 logger = logging.getLogger(__name__)
 
 
+@method_decorator(never_cache, name="dispatch")
 class CohortRiskView(APIView):
     """
     GET /api/risk/cohort/
@@ -75,29 +78,27 @@ class CohortRiskView(APIView):
         )
     )
     def get(self, request):
-        if request.user.role == "admin":
-            from apps.courses.models import Course
-
-            scored, skipped = [], []
-            for course in Course.objects.all():
-                result = services.score_course_cohort(course.id)
-                for card in result["scored"]:
-                    card["course_title"] = course.title
-                scored.extend(result["scored"])
-                skipped.extend(
-                    {"student_id": sid, "course_id": course.id, "course_title": course.title}
-                    for sid in result["skipped_insufficient_history"]
-                )
-            scored.sort(key=lambda r: r["risk_probability"], reverse=True)
-            self._add_student_photos(scored)
-            return Response({"scored": scored, "skipped_insufficient_history": skipped})
-
         try:
+            if request.user.role == "admin":
+                scored, skipped = [], []
+                for course in Course.objects.only("id", "title"):
+                    result = services.score_course_cohort(course.id)
+                    for card in result["scored"]:
+                        card["course_title"] = course.title
+                    scored.extend(result["scored"])
+                    skipped.extend(
+                        {"student_id": sid, "course_id": course.id, "course_title": course.title}
+                        for sid in result["skipped_insufficient_history"]
+                    )
+                scored.sort(key=lambda r: r["risk_probability"], reverse=True)
+                self._add_student_photos(scored)
+                return Response({"scored": scored, "skipped_insufficient_history": skipped})
+
             report = services.score_instructor_cohort(request.user)
             self._add_student_photos(report["scored"])
             return Response(report)
         except services.RiskModelUnavailable:
-            logger.exception("Instructor risk panel is unavailable because its model failed to load.")
+            logger.exception("Cohort risk panel is unavailable because its model failed to load.")
             return Response(
                 {"detail": "Risk insights are temporarily unavailable. Course management and grading are unaffected."},
                 status=503,
@@ -115,6 +116,7 @@ class CohortRiskView(APIView):
             card["student_profile_photo"] = photo_paths.get(int(card["student_id"]))
 
 
+@method_decorator(never_cache, name="dispatch")
 class StudentCourseRiskView(APIView):
     """
     GET /api/risk/student/<student_id>/course/<course_id>/
@@ -154,7 +156,14 @@ class StudentCourseRiskView(APIView):
         require_teaches(request.user, course)
         if not Enrollment.objects.filter(student_id=student_id, course=course).exists():
             raise NotFound()
-        card = services.score_student(student_id, course_id)
+        try:
+            card = services.score_student(student_id, course_id)
+        except services.RiskModelUnavailable:
+            logger.exception("Student risk card is unavailable because its model failed to load.")
+            return Response(
+                {"detail": "Risk insights are temporarily unavailable. Course management and grading are unaffected."},
+                status=503,
+            )
         if card is None:
             return Response(
                 {"detail": "Not enough weekly history to score this student yet."},

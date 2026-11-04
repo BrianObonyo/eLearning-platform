@@ -6,9 +6,11 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import permissions, serializers, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -21,8 +23,9 @@ from apps.accounts.models import AccountAuditEvent, EmailVerificationMethod
 from apps.accounts.permissions import IsInstructorOrAdmin, IsAdmin
 from apps.courses.models import Activity, Course, Lesson, Module
 from apps.enrollment.models import Enrollment
-from apps.progress.services import is_module_complete, is_module_unlocked
+from apps.progress.models import ActivityCompletion
 from apps.submissions.models import Submission, SubmissionStatus
+from .activity import latest_activity_by_student_course
 
 User = get_user_model()
 
@@ -67,6 +70,7 @@ def admin_account_data(user):
     }
 
 
+@method_decorator(never_cache, name="dispatch")
 class StudentDashboardView(APIView):
     """
     GET /api/dashboard/student/
@@ -154,29 +158,65 @@ class StudentDashboardView(APIView):
                         "deadline": serializers.DateTimeField(),
                     },
                 ),
+                "last_activity_at": serializers.DateTimeField(allow_null=True),
             },
         )
     )
     def get(self, request):
         student = request.user
-        enrollments = Enrollment.objects.filter(
+        enrollments = list(Enrollment.objects.filter(
             student=student, course__status=Course.Status.PUBLISHED
-        ).select_related("course")
+        ).select_related("course"))
+        course_ids = [enrollment.course_id for enrollment in enrollments]
+        modules_by_course = {}
+        modules = list(
+            Module.objects.filter(course_id__in=course_ids).order_by("course_id", "order")
+        )
+        for module in modules:
+            modules_by_course.setdefault(module.course_id, []).append(module)
+
+        module_ids = [module.id for module in modules]
+        required_counts = dict(
+            Activity.objects.filter(lesson__module_id__in=module_ids, is_required=True)
+            .values("lesson__module_id")
+            .annotate(total=Count("id"))
+            .values_list("lesson__module_id", "total")
+        )
+        completed_counts = dict(
+            ActivityCompletion.objects.filter(
+                student=student,
+                activity__lesson__module_id__in=module_ids,
+                activity__is_required=True,
+            )
+            .values("activity__lesson__module_id")
+            .annotate(total=Count("activity_id", distinct=True))
+            .values_list("activity__lesson__module_id", "total")
+        )
+        module_completion = {
+            module.id: (
+                required_counts.get(module.id, 0) == 0
+                or completed_counts.get(module.id, 0) >= required_counts[module.id]
+            )
+            for module in modules
+        }
 
         courses_data = []
+        unlocked_module_ids = []
+        current_modules = []
         for enrollment in enrollments:
-            modules = Module.objects.filter(course=enrollment.course).order_by("order")
-            total = modules.count()
+            course_modules = modules_by_course.get(enrollment.course_id, [])
             done = 0
             current_module = None
             module_path = []
-            for module in modules:
-                unlocked = is_module_unlocked(student, module)
-                complete = is_module_complete(student, module) if unlocked else False
+            for index, module in enumerate(course_modules):
+                unlocked = index == 0 or module_completion[course_modules[index - 1].id]
+                complete = module_completion[module.id] if unlocked else False
                 if complete:
                     done += 1
                 elif unlocked and current_module is None:
                     current_module = module
+                if unlocked:
+                    unlocked_module_ids.append(module.id)
                 module_path.append({
                     "module_id": module.id,
                     "title": module.title,
@@ -184,21 +224,28 @@ class StudentDashboardView(APIView):
                     "status": "done" if complete else "active" if unlocked else "locked",
                 })
 
-            current_lesson = (
-                Lesson.objects.filter(module=current_module).order_by("order").first()
-                if current_module else None
-            )
+            if current_module:
+                current_modules.append(current_module.id)
             courses_data.append({
                 "course_id": enrollment.course.id,
                 "course_title": enrollment.course.title,
-                "progress_percent": round((done / total) * 100) if total else 0,
+                "progress_percent": round((done / len(course_modules)) * 100) if course_modules else 0,
                 "current_module": current_module.title if current_module else None,
                 "current_module_id": current_module.id if current_module else None,
-                "current_lesson_id": current_lesson.id if current_lesson else None,
-                "current_lesson_title": current_lesson.title if current_lesson else None,
+                "current_lesson_id": None,
+                "current_lesson_title": None,
                 "modules": module_path,
-                "completed": done == total and total > 0,
+                "completed": done == len(course_modules) and bool(course_modules),
             })
+
+        current_lessons = {}
+        for lesson in Lesson.objects.filter(module_id__in=current_modules).order_by("module_id", "order"):
+            current_lessons.setdefault(lesson.module_id, lesson)
+        for course_data in courses_data:
+            lesson = current_lessons.get(course_data["current_module_id"])
+            if lesson:
+                course_data["current_lesson_id"] = lesson.id
+                course_data["current_lesson_title"] = lesson.title
 
         current_course = next(
             (course for course in courses_data if not course["completed"]),
@@ -228,6 +275,7 @@ class StudentDashboardView(APIView):
         upcoming_activities = (
             Activity.objects.filter(
                 lesson__module__course__enrollments__student=student,
+                lesson__module_id__in=unlocked_module_ids,
                 deadline__gte=timezone.now(),
             )
             .exclude(completions__student=student)
@@ -236,8 +284,6 @@ class StudentDashboardView(APIView):
             .distinct()
         )
         for activity in upcoming_activities:
-            if not is_module_unlocked(student, activity.lesson.module):
-                continue
             deadlines.append({
                 "activity_id": activity.id,
                 "title": activity.title,
@@ -249,15 +295,20 @@ class StudentDashboardView(APIView):
             if len(deadlines) == 5:
                 break
 
+        recent_activity = latest_activity_by_student_course(course_ids, [student.id])
+        last_activity_at = max(recent_activity.values(), default=None)
+
         return Response({
             "enrolled_courses": courses_data,
             "current_course": current_course,
             "pending_labs": pending_labs,
             "recent_grades": grades_data,
             "upcoming_deadlines": deadlines,
+            "last_activity_at": last_activity_at,
         })
 
 
+@method_decorator(never_cache, name="dispatch")
 class InstructorDashboardView(APIView):
     """
     GET /api/dashboard/instructor/
@@ -291,6 +342,7 @@ class InstructorDashboardView(APIView):
                         "student_id": serializers.IntegerField(),
                         "student_profile_photo": serializers.CharField(allow_null=True),
                         "course": serializers.CharField(),
+                        "last_activity_at": serializers.DateTimeField(allow_null=True),
                     },
                 ),
                 "my_courses": inline_serializer(
@@ -306,11 +358,16 @@ class InstructorDashboardView(APIView):
     )
     def get(self, request):
         instructor = request.user
-        my_courses = Course.objects.all() if role_of(instructor) == ADMIN else Course.objects.filter(instructor=instructor)
+        my_courses = list(
+            Course.objects.only("id", "title").order_by("id")
+            if role_of(instructor) == ADMIN
+            else Course.objects.filter(instructor=instructor).only("id", "title").order_by("id")
+        )
+        course_ids = [course.id for course in my_courses]
 
         pending_submissions = (
             Submission.objects.filter(
-                activity__lesson__module__course__in=my_courses,
+                activity__lesson__module__course_id__in=course_ids,
                 status=SubmissionStatus.SUBMITTED,
             )
             .select_related("student", "activity")
@@ -329,30 +386,32 @@ class InstructorDashboardView(APIView):
             for s in pending_submissions
         ]
 
-        # "Falling behind" — a simple, real definition: enrolled, but no
-        # completed activity in the last 7 days. Cheap enough to compute
-        # per-course at this stage; revisit with a materialized/cached
-        # version once enrollment counts get large (see note in README).
         cutoff = timezone.now() - timedelta(days=7)
         falling_behind = []
-        for course in my_courses:
-            enrolled_students = User.objects.filter(enrollments__course=course)
-            for student in enrolled_students:
-                has_recent_activity = student.activity_completions.filter(
-                    activity__lesson__module__course=course, completed_at__gte=cutoff
-                ).exists()
-                if not has_recent_activity:
-                    falling_behind.append({
-                        "student": student.get_full_name() or student.username,
-                        "student_id": student.id,
-                        "student_profile_photo": student_profile_photo_path(student),
-                        "course": course.title,
-                    })
+        enrollments = list(
+            Enrollment.objects.filter(course_id__in=course_ids).select_related("student", "course")
+        )
+        student_ids = {enrollment.student_id for enrollment in enrollments}
+        latest_activity = latest_activity_by_student_course(
+            course_ids,
+            student_ids,
+        )
+        for enrollment in enrollments:
+            last_activity_at = latest_activity.get((enrollment.student_id, enrollment.course_id))
+            if last_activity_at is None or last_activity_at < cutoff:
+                student = enrollment.student
+                falling_behind.append({
+                    "student": student.get_full_name() or student.username,
+                    "student_id": student.id,
+                    "student_profile_photo": student_profile_photo_path(student),
+                    "course": enrollment.course.title,
+                    "last_activity_at": last_activity_at,
+                })
 
         return Response({
             "pending_submissions": pending_data,
             "pending_submission_count": Submission.objects.filter(
-                activity__lesson__module__course__in=my_courses,
+                activity__lesson__module__course_id__in=course_ids,
                 status=SubmissionStatus.SUBMITTED,
             ).count(),
             "students_falling_behind": falling_behind,
@@ -360,6 +419,7 @@ class InstructorDashboardView(APIView):
         })
 
 
+@method_decorator(never_cache, name="dispatch")
 class AdminDashboardView(APIView):
     """
     GET /api/dashboard/admin/
