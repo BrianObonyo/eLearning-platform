@@ -400,7 +400,12 @@ class InstructorDashboardView(APIView):
         )
         for enrollment in enrollments:
             last_activity_at = latest_activity.get((enrollment.student_id, enrollment.course_id))
-            if last_activity_at is None or last_activity_at < cutoff:
+            has_no_recent_activity = (
+                last_activity_at < cutoff
+                if last_activity_at is not None
+                else enrollment.enrolled_at < cutoff
+            )
+            if has_no_recent_activity:
                 student = enrollment.student
                 falling_behind.append({
                     "student": student.get_full_name() or student.username,

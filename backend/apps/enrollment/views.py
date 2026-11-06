@@ -32,7 +32,9 @@ class EnrollmentViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         qs = Enrollment.objects.select_related("student", "course", "course__instructor")
         role = role_of(user)
         if role == STUDENT:
-            qs = qs.filter(student=user, is_active=True)
+            qs = qs.filter(student=user)
+            if self.request.query_params.get("include_inactive") != "true":
+                qs = qs.filter(is_active=True)
         elif role == INSTRUCTOR:
             qs = qs.filter(course__instructor=user)
         elif role != ADMIN:

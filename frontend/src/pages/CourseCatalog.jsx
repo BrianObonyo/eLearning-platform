@@ -25,7 +25,7 @@ export default function CourseCatalog() {
   const [showAllCourses, setShowAllCourses] = useState(false)
 
   useEffect(() => {
-    Promise.all([api.get('/courses/'), api.get('/enrollments/')])
+    Promise.all([api.get('/courses/'), api.get('/enrollments/?include_inactive=true')])
       .then(([courseList, myEnrollments]) => {
         setCourses(courseList)
         setEnrollments(myEnrollments)
@@ -34,14 +34,20 @@ export default function CourseCatalog() {
       .finally(() => setLoading(false))
   }, [])
 
-  const enrolledCourseIds = new Set(enrollments.map((enrollment) => String(enrollment.course)))
+  const activeEnrollments = enrollments.filter((enrollment) => enrollment.is_active)
+  const inactiveEnrollments = enrollments.filter((enrollment) => !enrollment.is_active)
+  const enrolledCourseIds = new Set(activeEnrollments.map((enrollment) => String(enrollment.course)))
+  const inactiveCourseIds = new Set(inactiveEnrollments.map((enrollment) => String(enrollment.course)))
   const filteredCourses = courses.filter((course) => (
     `${course.title} ${course.description || ''} ${course.instructor_name || ''}`
       .toLowerCase()
       .includes(searchTerm.trim().toLowerCase())
   ))
   const myCourses = filteredCourses.filter((course) => enrolledCourseIds.has(String(course.id)))
-  const availableCourses = filteredCourses.filter((course) => !enrolledCourseIds.has(String(course.id)))
+  const pausedCourses = filteredCourses.filter((course) => inactiveCourseIds.has(String(course.id)))
+  const availableCourses = filteredCourses.filter((course) => (
+    !enrolledCourseIds.has(String(course.id)) && !inactiveCourseIds.has(String(course.id))
+  ))
   const visibleCourses = showAllCourses ? availableCourses : availableCourses.slice(0, 6)
 
   async function handleEnroll(courseId, learningMode) {
@@ -81,8 +87,9 @@ export default function CourseCatalog() {
   }
 
   function renderCourseCard(course) {
-    const isEnrolled = enrolledCourseIds.has(String(course.id))
     const enrollment = enrollments.find((item) => String(item.course) === String(course.id))
+    const isEnrolled = Boolean(enrollment?.is_active)
+    const accessPaused = Boolean(enrollment && !enrollment.is_active)
     const coverImage = mediaUrl(course.thumbnail_url || course.thumbnail)
     const isUpdating = String(updatingCourseId) === String(course.id)
 
@@ -114,6 +121,11 @@ export default function CourseCatalog() {
                 </span>
               </div>
             )}
+            {accessPaused && (
+              <span className="absolute left-3 top-3 rounded-full bg-rose-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
+                Access paused
+              </span>
+            )}
           </div>
 
           <div className="flex flex-1 flex-col p-5">
@@ -133,7 +145,11 @@ export default function CourseCatalog() {
             </p>
 
             <div className="pointer-events-auto relative z-10 mt-4 flex flex-wrap gap-2">
-              {isEnrolled ? (
+              {accessPaused ? (
+                <p className="w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                  Your enrollment was deactivated by the course instructor or an administrator. Contact them to restore access; you cannot enroll again while access is paused.
+                </p>
+              ) : isEnrolled ? (
                 <>
                   <Link
                     to={`/dashboard/student/courses/${course.id}`}
@@ -245,6 +261,17 @@ export default function CourseCatalog() {
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {myCourses.map(renderCourseCard)}
+                    </div>
+                  </section>
+                )}
+                {pausedCourses.length > 0 && (
+                  <section aria-labelledby="paused-courses-heading" className="space-y-4">
+                    <div>
+                      <h3 id="paused-courses-heading" className="text-lg font-bold text-slate-900">Access paused</h3>
+                      <p className="mt-1 text-sm text-slate-600">Contact the course instructor or an administrator if you think this is a mistake.</p>
+                    </div>
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                      {pausedCourses.map(renderCourseCard)}
                     </div>
                   </section>
                 )}

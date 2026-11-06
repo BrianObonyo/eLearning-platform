@@ -41,6 +41,22 @@ class EnrollmentStatusTests(APITestCase):
         enrollment.refresh_from_db()
         self.assertTrue(enrollment.is_active)
 
+    def test_student_can_request_inactive_enrollments_to_see_why_access_is_paused(self):
+        enrollment = Enrollment.objects.get(
+            student=self.world.student_1,
+            course=self.world.course_a,
+        )
+        enrollment.is_active = False
+        enrollment.save(update_fields=["is_active"])
+        client = client_for(self.world.student_1)
+
+        default_response = client.get("/api/enrollments/")
+        inclusive_response = client.get("/api/enrollments/?include_inactive=true")
+
+        self.assertNotIn(enrollment.id, {row["id"] for row in default_response.data})
+        inactive = next(row for row in inclusive_response.data if row["id"] == enrollment.id)
+        self.assertFalse(inactive["is_active"])
+
     def test_instructor_cannot_deactivate_enrollment_in_another_instructors_course(self):
         enrollment = Enrollment.objects.get(
             student=self.world.student_2,

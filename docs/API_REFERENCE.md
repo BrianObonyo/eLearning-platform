@@ -333,8 +333,10 @@ and optional deadline fields. Submitted code and assignment work use
 ## Enrollment
 
 ### `GET /api/enrollments/` 🔒 — Any
-Students see only their active enrollments. Instructors/admins can filter
-with `?course={id}` to see everyone enrolled in a course they teach.
+Students see only their active enrollments. Students may request their
+deactivated enrollments with `?include_inactive=true` to see which courses have
+paused access; the response includes `is_active: false`. Instructors/admins can
+filter with `?course={id}` to see everyone enrolled in a course they teach.
 
 ### `POST /api/enrollments/` 🔒 — Student only
 ```json

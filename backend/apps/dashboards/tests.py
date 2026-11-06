@@ -56,6 +56,30 @@ class DashboardActivityFreshnessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["students_falling_behind"], [])
 
+    def test_recent_enrollment_is_not_flagged_before_seven_days(self):
+        client = APIClient()
+        client.force_authenticate(user=self.instructor)
+
+        response = client.get("/api/dashboard/instructor/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["students_falling_behind"], [])
+
+    def test_recent_login_does_not_replace_learning_activity_for_old_enrollment(self):
+        Enrollment.objects.filter(student=self.student, course=self.course).update(
+            enrolled_at=timezone.now() - timedelta(days=8)
+        )
+        self.student.last_login = timezone.now()
+        self.student.save(update_fields=["last_login"])
+        client = APIClient()
+        client.force_authenticate(user=self.instructor)
+
+        response = client.get("/api/dashboard/instructor/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["students_falling_behind"]), 1)
+        self.assertIsNone(response.data["students_falling_behind"][0]["last_activity_at"])
+
     def test_student_dashboard_returns_latest_learning_activity(self):
         quiz_activity = Activity.objects.create(
             lesson=self.lesson,

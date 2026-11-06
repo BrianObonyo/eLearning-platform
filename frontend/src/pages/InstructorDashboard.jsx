@@ -40,7 +40,7 @@ function getStudentInitials(name) {
 function formatLastActivity(value) {
   return value
     ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    : 'No recorded activity'
+    : 'No learning activity recorded'
 }
 
 export default function InstructorDashboard() {
@@ -221,30 +221,50 @@ export default function InstructorDashboard() {
             </div>
 
             <div className="dg-grid instructor-dashboard-kpis">
-              <div className="dg-card dg-kpi dg-c3">
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => navigate('/dashboard/instructor/content')}
+                aria-label={`My courses: ${data.my_courses.length}. Open course content.`}
+              >
                 <span className="dg-ic"><BookOpen /></span>
                 <div className="dg-l">My courses</div>
                 <div className="dg-v"><CountUp value={data.my_courses.length} /></div>
-                <div className="dg-d">Active this term</div>
-              </div>
-              <div className="dg-card dg-kpi dg-c3">
+                <div className="dg-d">Courses you teach</div>
+              </button>
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => navigate('/dashboard/instructor/submissions')}
+                aria-label={`Pending reviews: ${data.pending_submission_count}. Open submissions.`}
+              >
                 <span className="dg-ic"><FileCheck /></span>
                 <div className="dg-l">Pending reviews</div>
                 <div className="dg-v"><CountUp value={data.pending_submission_count} /></div>
                 <div className={`dg-d${data.pending_submission_count > 0 ? ' dg-w' : ''}`}>{data.pending_submission_count > 0 ? 'Needs attention' : 'All graded'}</div>
-              </div>
-              <div className="dg-card dg-kpi dg-c3">
+              </button>
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => document.getElementById('activity-gaps')?.scrollIntoView({ behavior: 'smooth' })}
+                aria-label={`No learning activity for 7 or more days: ${data.students_falling_behind.length}. View course activity details.`}
+              >
                 <span className="dg-ic"><TriangleAlert /></span>
-                <div className="dg-l">Inactive 7+ days</div>
+                <div className="dg-l">No learning activity 7+ days</div>
                 <div className="dg-v"><CountUp value={data.students_falling_behind.length} /></div>
-                <div className="dg-d">Quick activity signal</div>
-              </div>
-              <div className="dg-card dg-kpi dg-c3">
+                <div className="dg-d">Course activity, not sign-in</div>
+              </button>
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => document.getElementById('risk-table')?.scrollIntoView({ behavior: 'smooth' })}
+                aria-label={`High risk from model: ${riskCounts ? riskCounts.high : 'loading'}. View risk details.`}
+              >
                 <span className="dg-ic"><ShieldAlert /></span>
                 <div className="dg-l">High risk (model)</div>
                 <div className={`dg-v`}><CountUp value={riskCounts ? riskCounts.high : '—'} /></div>
                 <div className={`dg-d${riskCounts?.high ? ' dg-w' : ''}`}>{riskCounts ? 'From the early warning classifier' : 'Loading…'}</div>
-              </div>
+              </button>
             </div>
 
             <Card span={12} className="instructor-grading-card">
@@ -342,9 +362,10 @@ export default function InstructorDashboard() {
             </div>
 
             <Card span={12} className="instructor-falling-list">
-              <h3>Students falling behind</h3>
-              <div className="dg-sub">No recorded learning activity in the last 7 days — alongside the risk model above</div>
-              {data.students_falling_behind.length === 0 && <EmptyState message="Nobody — everyone's been active this week." />}
+              <div id="activity-gaps" />
+              <h3>Course activity gaps</h3>
+              <div className="dg-sub">No recorded learning activity for 7+ days. Signing in alone does not count; recently enrolled students are excluded.</div>
+              {data.students_falling_behind.length === 0 && <EmptyState message="No course activity gaps to review." />}
               {data.students_falling_behind.map((s) => (
                 <div key={`${s.student_id}-${s.course}`} className="dg-row">
                   <ProfilePhoto
@@ -358,7 +379,7 @@ export default function InstructorDashboard() {
                     <b>{s.student}</b>
                     <small>{s.course} · Last recorded: {formatLastActivity(s.last_activity_at)}</small>
                   </div>
-                  <Pill tone="y">Inactive 7d+</Pill>
+                  <Pill tone="y">No learning activity</Pill>
                 </div>
               ))}
             </Card>
