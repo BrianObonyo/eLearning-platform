@@ -342,7 +342,7 @@ CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
     origin
     for origin in CORS_ALLOWED_ORIGINS
-    if origin.startswith("https://")
+    if DEBUG or origin.startswith("https://")
 ]
 
 CSRF_COOKIE_HTTPONLY = True
