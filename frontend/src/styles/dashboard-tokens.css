@@ -863,7 +863,7 @@ aside nav button:hover svg { transform: translateY(-2px); }
 }
 .achievement-metric-icon.is-blue { color: #1d4ed8; background: #dbeafe; }
 .achievement-metric-icon.is-amber { color: #b45309; background: #fef3c7; }
-.achievement-metric-icon.is-violet { color: #4338ca; background: #e0e7ff; }
+.achievement-metric-icon.is-violet { color: #1d4ed8; background: #dbeafe; }
 .achievement-metric-icon.is-emerald { color: #047857; background: #d1fae5; }
 .achievement-roadmap {
   position: relative;
@@ -1004,6 +1004,8 @@ aside nav button:hover svg { transform: translateY(-2px); }
 :root[data-theme='dark'] [data-role='student'] .border-slate-300 { border-color: var(--dashboard-border) !important; }
 :root[data-theme='dark'] [data-role='student'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--dashboard-border) !important; }
 :root[data-theme='dark'] .achievement-reward-strip { border-color: #1e3a8a; background: linear-gradient(100deg, #132645, #111c2d 72%); }
+:root[data-theme='dark'] .achievement-reward-progress { background: #1e3a8a; }
+:root[data-theme='dark'] .achievement-metric-icon.is-violet { color: #bfdbfe; background: #1e3a8a; }
 :root[data-theme='dark'] .achievement-badge { border-color: #34445b; color: #a7b5c9; background: #111c2d; }
 :root[data-theme='dark'] .achievement-badge.is-earned { border-color: #2563eb; color: #93c5fd; background: #132645; }
 :root[data-theme='dark'] .achievement-roadmap-card { border-color: var(--dashboard-border); background: var(--dashboard-surface); }

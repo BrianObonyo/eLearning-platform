@@ -142,20 +142,35 @@ export default function LessonVideo({ lessonId, url, track = false, showSummary 
       }
 
       // YouTube
-      const YT = await loadYouTubeApi()
+      const origin = window.location.origin
+      const iframe = document.createElement('iframe')
+      iframe.title = 'Lesson video'
+      iframe.width = '100%'
+      iframe.height = '100%'
+      iframe.className = 'h-full w-full'
+      iframe.allow = 'accelerometer; encrypted-media; picture-in-picture'
+      iframe.allowFullscreen = true
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin'
+
+      const iframeReady = new Promise((resolve, reject) => {
+        iframe.addEventListener('load', resolve, { once: true })
+        iframe.addEventListener('error', () => reject(new Error('Unable to load video.')), { once: true })
+      })
+      const start = Math.floor(resumeAt)
+      const params = new URLSearchParams({
+        enablejsapi: '1',
+        modestbranding: '1',
+        origin,
+        playsinline: '1',
+        rel: '0',
+        start: String(start),
+      })
+      iframe.src = `https://www.youtube.com/embed/${parsed.id}?${params}`
+      hostRef.current.replaceChildren(iframe)
+
+      const [YT] = await Promise.all([loadYouTubeApi(), iframeReady])
       if (disposed || !hostRef.current) return
-      const mount = document.createElement('div')
-      hostRef.current.replaceChildren(mount)
-      ytPlayer = new YT.Player(mount, {
-        videoId: parsed.id,
-        width: '100%', height: '100%',
-        playerVars: {
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          start: Math.floor(resumeAt),
-          origin: window.location.origin,
-        },
+      ytPlayer = new YT.Player(iframe, {
         events: {
           onReady: () => {
             setPlayerStatus('ready')
@@ -182,8 +197,10 @@ export default function LessonVideo({ lessonId, url, track = false, showSummary 
         },
       })
     })().catch((error) => {
-      setPlayerStatus(navigator.onLine ? 'error' : 'offline')
-      setProgressError(error.message || 'Unable to load video.')
+      if (!disposed) {
+        setPlayerStatus(navigator.onLine ? 'error' : 'offline')
+        setProgressError(error.message || 'Unable to load video.')
+      }
     })
 
     return () => {

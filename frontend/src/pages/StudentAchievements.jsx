@@ -257,7 +257,7 @@ export default function StudentAchievements() {
             {[
               { label: 'Experience points', value: engagement.xp, icon: Sparkles, color: 'blue' },
               { label: 'Current streak', value: `${engagement.current_streak} days`, icon: Flame, color: 'amber' },
-              { label: 'Achievements earned', value: `${earnedCount} / ${achievements.length}`, icon: Award, color: 'violet' },
+              { label: 'Achievements earned', value: `${earnedCount} / ${achievements.length}`, icon: Award, color: 'blue' },
               { label: 'Certificates', value: certificates.filter((item) => item.status === 'issued').length, icon: ShieldCheck, color: 'emerald' },
             ].map(({ label, value, icon: Icon, color }) => (
               <article key={label} className="dg-card rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-lg">

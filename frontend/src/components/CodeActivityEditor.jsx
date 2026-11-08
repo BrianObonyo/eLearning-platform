@@ -228,7 +228,9 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
           }}
           className="code-mirror-editor"
           style={{ fontSize: 14 }}
-          editorProps={{ 'aria-label': `${LANGUAGE_LABELS[language]} code editor` }}
+          onCreateEditor={(view) => {
+            view.contentDOM.setAttribute('aria-label', `${LANGUAGE_LABELS[language]} code editor`)
+          }}
         />
       ) : (
         <>

@@ -223,7 +223,7 @@ export default function InstructorDashboard() {
             <div className="dg-grid instructor-dashboard-kpis">
               <button
                 type="button"
-                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 onClick={() => navigate('/dashboard/instructor/content')}
                 aria-label={`My courses: ${data.my_courses.length}. Open course content.`}
               >
@@ -234,7 +234,7 @@ export default function InstructorDashboard() {
               </button>
               <button
                 type="button"
-                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 onClick={() => navigate('/dashboard/instructor/submissions')}
                 aria-label={`Pending reviews: ${data.pending_submission_count}. Open submissions.`}
               >
@@ -245,7 +245,7 @@ export default function InstructorDashboard() {
               </button>
               <button
                 type="button"
-                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 onClick={() => document.getElementById('activity-gaps')?.scrollIntoView({ behavior: 'smooth' })}
                 aria-label={`No learning activity for 7 or more days: ${data.students_falling_behind.length}. View course activity details.`}
               >
@@ -256,7 +256,7 @@ export default function InstructorDashboard() {
               </button>
               <button
                 type="button"
-                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 onClick={() => document.getElementById('risk-table')?.scrollIntoView({ behavior: 'smooth' })}
                 aria-label={`High risk from model: ${riskCounts ? riskCounts.high : 'loading'}. View risk details.`}
               >

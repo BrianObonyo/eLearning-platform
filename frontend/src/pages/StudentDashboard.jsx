@@ -281,7 +281,7 @@ export default function StudentDashboard() {
                 <button
                   type="button"
                   onClick={resumeLearning}
-                  className="dg-resume-button mt-5 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-blue-900 hover:bg-blue-50 lms-focus-ring"
+                  className="dg-resume-button mt-5 inline-flex items-center gap-2 rounded-lg bg-accent-violet px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-accent-violet-hover lms-focus-ring"
                 >
                   {course.current_lesson_id ? 'Resume learning' : 'View course'}
                   <ArrowRight size={16} aria-hidden="true" />
