@@ -323,6 +323,51 @@ class EngagementApiTests(TestCase):
         self.assertNotIn("student_id", response.data)
         self.assertNotIn("revocation_reason", response.data)
 
+    def test_student_can_hide_and_restore_name_on_public_certificate_verification(self):
+        mark_activity_complete(self.world.student_1, self.world.exercise, score=90)
+        mark_activity_complete(self.world.student_1, self.world.locked_activity, score=90)
+        certificate = Certificate.objects.get(student=self.world.student_1, course=self.world.course_a)
+        verify_url = f"/api/engagement/certificates/{certificate.certificate_number}/verify/"
+        visibility_url = f"/api/engagement/certificates/{certificate.certificate_number}/visibility/"
+
+        hidden = self.student.post(
+            visibility_url, {"public_name_visible": False}, format="json"
+        )
+
+        self.assertEqual(hidden.status_code, 200)
+        self.assertFalse(hidden.data["public_name_visible"])
+        public_response = self.anonymous.get(verify_url)
+        self.assertEqual(public_response.status_code, 200)
+        self.assertIsNone(public_response.data["student_name"])
+        self.assertNotIn(self.world.student_1.username, str(public_response.data))
+
+        restored = self.student.post(
+            visibility_url, {"public_name_visible": True}, format="json"
+        )
+
+        self.assertEqual(restored.status_code, 200)
+        self.assertTrue(restored.data["public_name_visible"])
+        self.assertEqual(
+            self.anonymous.get(verify_url).data["student_name"],
+            self.world.student_1.get_full_name() or self.world.student_1.username,
+        )
+
+    def test_only_certificate_owner_can_change_public_name_visibility(self):
+        mark_activity_complete(self.world.student_1, self.world.exercise, score=90)
+        mark_activity_complete(self.world.student_1, self.world.locked_activity, score=90)
+        certificate = Certificate.objects.get(student=self.world.student_1, course=self.world.course_a)
+        url = f"/api/engagement/certificates/{certificate.certificate_number}/visibility/"
+
+        self.assertEqual(
+            self.other_student.post(url, {"public_name_visible": False}, format="json").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.instructor.post(url, {"public_name_visible": False}, format="json").status_code,
+            403,
+        )
+        self.assertTrue(certificate.public_name_visible)
+
     def test_public_certificate_verification_marks_revoked_certificates_invalid(self):
         mark_activity_complete(self.world.student_1, self.world.exercise, score=90)
         mark_activity_complete(self.world.student_1, self.world.locked_activity, score=90)

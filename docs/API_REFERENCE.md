@@ -512,10 +512,20 @@ and a QR code that links to public certificate verification.
 
 ### `GET /api/engagement/certificates/{certificate_number}/verify/`
 Public, read-only verification endpoint used by the certificate QR code. Returns
-the certificate ID, learner name, course title, completion date, issue time, and
-whether the certificate is currently valid. It does not expose account IDs or
-revocation notes. The frontend displays the verification result at
+the certificate ID, learner name when public name visibility is enabled, course
+title, completion date, issue time, and whether the certificate is currently
+valid. The learner name is omitted (returned as `null`) when the certificate
+owner has hidden it. The endpoint does not expose account IDs or revocation
+notes. The frontend displays the verification result at
 `/verify/{certificate_number}`.
+
+### `POST /api/engagement/certificates/{certificate_number}/visibility/` 🔒 — Certificate Owner
+```json
+{ "public_name_visible": false }
+```
+Allows only the certificate owner to control whether their name appears on
+public verification. The default is visible for existing and newly issued
+certificates; the owner can change visibility at any time.
 
 ### `POST /api/engagement/certificates/{certificate_number}/revoke/` 🔒 — Owning Instructor/Admin
 ```json

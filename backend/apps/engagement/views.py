@@ -374,7 +374,7 @@ class CertificateVerifyView(APIView):
             fields={
                 "certificate_number": serializers.CharField(),
                 "course_title": serializers.CharField(),
-                "student_name": serializers.CharField(),
+                "student_name": serializers.CharField(allow_null=True),
                 "status": serializers.CharField(),
                 "verified": serializers.BooleanField(),
                 "completed_on": serializers.DateField(),
@@ -391,8 +391,11 @@ class CertificateVerifyView(APIView):
             {
                 "certificate_number": str(certificate.certificate_number),
                 "course_title": certificate.course.title,
-                "student_name": certificate.student.get_full_name()
-                or certificate.student.username,
+                "student_name": (
+                    certificate.student.get_full_name() or certificate.student.username
+                    if certificate.public_name_visible
+                    else None
+                ),
                 "status": certificate.status,
                 "verified": certificate.status == Certificate.Status.ISSUED,
                 "completed_on": certificate_completion_date(certificate).isoformat(),
@@ -400,6 +403,29 @@ class CertificateVerifyView(APIView):
             },
             headers={"Cache-Control": "no-store"},
         )
+
+
+class CertificateVisibilitySerializer(serializers.Serializer):
+    public_name_visible = serializers.BooleanField()
+
+
+class CertificateVisibilityView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        request=CertificateVisibilitySerializer,
+        responses=CertificateSerializer,
+    )
+    def post(self, request, certificate_number):
+        certificate = _certificate_for_user(request, certificate_number)
+        if role_of(request.user) != STUDENT or certificate.student_id != request.user.id:
+            raise PermissionDenied("Only the certificate owner can change name visibility.")
+
+        serializer = CertificateVisibilitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        certificate.public_name_visible = serializer.validated_data["public_name_visible"]
+        certificate.save(update_fields=["public_name_visible"])
+        return Response(CertificateSerializer(certificate).data)
 
 
 class IssueCertificateView(APIView):

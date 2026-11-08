@@ -91,7 +91,9 @@ export default function CertificateVerification() {
             <dl className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Learner</dt>
-                <dd className="mt-1 text-sm font-semibold text-slate-900">{certificate.student_name}</dd>
+                <dd className="mt-1 text-sm font-semibold text-slate-900">
+                  {certificate.student_name || 'Name hidden by learner'}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Course</dt>

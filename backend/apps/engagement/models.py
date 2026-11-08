@@ -52,6 +52,7 @@ class Certificate(models.Model):
     )
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="certificates")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ISSUED)
+    public_name_visible = models.BooleanField(default=True)
     completed_at = models.DateTimeField()
     issued_at = models.DateTimeField(auto_now_add=True)
     revoked_at = models.DateTimeField(null=True, blank=True)

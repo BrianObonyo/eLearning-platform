@@ -26,7 +26,8 @@ class CertificateSerializer(serializers.ModelSerializer):
         model = Certificate
         fields = (
             "certificate_number", "course_id", "course_title", "student_id", "student_name",
-            "status", "completed_at", "issued_at", "revoked_at", "revocation_reason", "revoked_by_name",
+            "status", "public_name_visible", "completed_at", "issued_at", "revoked_at",
+            "revocation_reason", "revoked_by_name",
         )
 
     @extend_schema_field(serializers.CharField())

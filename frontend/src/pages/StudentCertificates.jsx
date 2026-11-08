@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Award, Download, RotateCw, ShieldCheck } from 'lucide-react'
+import { Award, Copy, Download, Eye, EyeOff, RotateCw, ShieldCheck, XCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import StudentPage, { StudentPageMessage } from '../components/StudentPage.jsx'
 import { api } from '../lib/api.js'
+import { useToast } from '../hooks/useToast.js'
 
 export default function StudentCertificates() {
+  const toast = useToast()
   const [certificates, setCertificates] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState('')
+  const [updatingVisibility, setUpdatingVisibility] = useState('')
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
@@ -32,6 +35,37 @@ export default function StudentCertificates() {
       setError(err.message || 'Certificate download failed.')
     } finally {
       setDownloading('')
+    }
+  }
+
+  async function updateVisibility(certificate) {
+    setError('')
+    setUpdatingVisibility(certificate.certificate_number)
+    try {
+      const updated = await api.post(
+        `/engagement/certificates/${certificate.certificate_number}/visibility/`,
+        { public_name_visible: !certificate.public_name_visible },
+      )
+      setCertificates((current) => current.map((item) => (
+        item.certificate_number === updated.certificate_number ? updated : item
+      )))
+      toast(updated.public_name_visible
+        ? 'Your name is now visible on public verification.'
+        : 'Your name is hidden on public verification.')
+    } catch (err) {
+      setError(err.message || 'Name visibility could not be updated.')
+    } finally {
+      setUpdatingVisibility('')
+    }
+  }
+
+  async function copyVerificationLink(certificate) {
+    const url = `${window.location.origin}/verify/${certificate.certificate_number}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast('Verification link copied.')
+    } catch {
+      toast('Could not copy the link. Check browser clipboard permissions.', 'error')
     }
   }
 
@@ -69,12 +103,35 @@ export default function StudentCertificates() {
                 <div>
                   <h2 className="font-semibold text-slate-900">{certificate.course_title}</h2>
                   <p className="mt-1 text-xs text-slate-600">Issued {new Date(certificate.issued_at).toLocaleDateString()} · {certificate.status}</p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Public verification {certificate.public_name_visible ? 'shows your name' : 'hides your name'}.
+                  </p>
                 </div>
-                {certificate.status === 'issued' && (
-                  <button type="button" onClick={() => download(certificate)} disabled={downloading === certificate.certificate_number} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
-                    <Download size={15} aria-hidden="true" /> {downloading === certificate.certificate_number ? 'Preparing…' : 'Download PDF'}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => updateVisibility(certificate)} disabled={updatingVisibility === certificate.certificate_number} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+                    {certificate.public_name_visible
+                      ? <EyeOff size={15} aria-hidden="true" />
+                      : <Eye size={15} aria-hidden="true" />}
+                    {updatingVisibility === certificate.certificate_number
+                      ? 'Saving…'
+                      : certificate.public_name_visible ? 'Hide name' : 'Show name'}
                   </button>
-                )}
+                  {certificate.status === 'issued' && (
+                    <>
+                      <button type="button" onClick={() => copyVerificationLink(certificate)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                        <Copy size={15} aria-hidden="true" /> Copy verification link
+                      </button>
+                      <button type="button" onClick={() => download(certificate)} disabled={downloading === certificate.certificate_number} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
+                        <Download size={15} aria-hidden="true" /> {downloading === certificate.certificate_number ? 'Preparing…' : 'Download PDF'}
+                      </button>
+                    </>
+                  )}
+                  {certificate.status !== 'issued' && (
+                    <span className="inline-flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">
+                      <XCircle size={15} aria-hidden="true" /> Revoked
+                    </span>
+                  )}
+                </div>
               </div>
             </article>
           ))}
