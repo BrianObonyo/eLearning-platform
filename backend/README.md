@@ -23,6 +23,7 @@ Copy-Item .env.example .env
 # Edit .env with this developer's own SQL Server connection values.
 python manage.py check
 python manage.py migrate
+python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
 ```
@@ -38,6 +39,7 @@ cp .env.example .env
 # Edit .env with this developer's own SQL Server connection values.
 python manage.py check
 python manage.py migrate
+python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
 ```
@@ -58,6 +60,28 @@ trusted SQL Server identity; Docker/Linux and SQL-auth deployments need the
 connection settings fixed before following those deployment instructions.
 See the root [DATABASE_SETUP.md](../DATABASE_SETUP.md) for the documented
 setup and migration guidance.
+
+## Local certificate signing
+
+For a free local demo, generate a per-developer Ed25519 key pair once:
+
+```powershell
+python manage.py generate_certificate_signing_keys
+```
+
+The private key is stored under the current user's home directory
+(`~/.optimum-lms/keys/`), outside the repository. It stays local to avoid a
+paid vault dependency and is used by Django only when issuing certificates;
+the matching public key verifies them. Do not share or commit the private key,
+and do not regenerate it after issuing certificates because old signatures
+would no longer verify. The demo private key is not passphrase-encrypted, so
+keep it inside your own OS-protected user profile. Existing certificates
+issued before signing was enabled remain marked as unsigned and cannot receive
+cryptographic verification retroactively. This local file approach is for
+demonstrations only; production should use a protected secret or key-management
+service and configure
+`CERTIFICATE_SIGNING_PRIVATE_KEY_PATH` and
+`CERTIFICATE_SIGNING_PUBLIC_KEY_PATH`.
 
 ## What's implemented and verified
 

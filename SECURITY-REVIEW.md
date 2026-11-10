@@ -1,53 +1,68 @@
-# Security Audit Report
+# Security Review
 
-**Project:** Optimum ERP LMS  
-**Review date:** 2026-10-16  
-brian obonyo
+**Project:** Optimum ERP LMS
+**Initial review:** 16 October 2026
+**Updated:** 10 November 2026
+**Reviewer:** Brian Obonyo
 
-## Scope and method
+## Social sign-in and account linking
 
-This review focused on social identity verification, account linking, and the
-associated authentication routes in `backend/apps/accounts`. It was a
-source-level review; production provider settings, tenant configuration, and
-live database records were not available for inspection.
+The review covered provider identity verification and account linking in
+`backend/apps/accounts`. It identified one high-severity issue:
 
-## Finding
+| Severity | Finding | Confidence |
+|---|---|---:|
+| High | A social identity could be linked to an existing LMS account based on an email match alone. Microsoft sign-in also treated `preferred_username` and `xms_edov` as sufficient verification. If an email address had been reassigned or was otherwise untrusted, this could allow account takeover. | 8/10 |
 
-| # | Severity | Area | Finding | Confidence |
-|---|---|---|---|---:|
-| 1 | HIGH | Social sign-in and account linking | A provider identity could be attached to an existing LMS account solely because its email matched. Microsoft sign-in also accepted mutable `preferred_username` and `xms_edov` as a substitute for an explicitly verified email claim. A reassigned or otherwise untrusted email could therefore be used to take over an existing account. | 8/10 |
+### Changes made
 
-## Remediation
+- Sign-in no longer links an identity to an existing account just because the
+  email addresses match. The user must link the account explicitly.
+- New social sign-ins require a provider-verified email and create an inactive
+  student account that awaits administrator approval. Microsoft
+  `preferred_username` and `xms_edov` alone do not count as email verification.
+- Existing linked accounts are looked up by the provider's stable subject
+  identifier, so a later email change does not prevent sign-in.
+- Added `POST /api/auth/social/link/{provider}/`. It requires an authenticated
+  LMS user, validates the provider token and nonce, applies CSRF protection,
+  and rejects identities already linked to another account. Linking does not
+  change the account's email-verification status.
+- Documented the API behavior in `docs/API_REFERENCE.md` and added a frontend
+  API helper for account linking.
 
-- Social sign-in no longer links an identity to an existing account based on
-  email. A matching email is rejected without changing the LMS account.
-- First-time social sign-in requires a provider-verified email to create a new,
-  inactive student account awaiting approval. Microsoft `preferred_username`
-  and `xms_edov` alone are not treated as a verified email.
-- An already-linked provider identity is resolved by its provider subject, so
-  later email changes do not break that identity's sign-in.
-- Added `POST /api/auth/social/link/{provider}/` for explicit linking after
-  LMS authentication. It checks the authenticated user, CSRF protection, the
-  provider token and nonce, and rejects identities already owned by another
-  account. Linking does not change the account's email-verification status.
-- Documented the social sign-in and account-linking behavior in
-  `docs/API_REFERENCE.md`; added a frontend API helper for the link route.
-
-## Validation
+### Verification
 
 - Accounts and permission tests: **109 passed** using an in-memory SQLite
-  test database.
-- Frontend lint: **passed**.
-- Frontend production build: **passed**.
-- The normal test invocation against the configured SQL Server could not create
-  its test database because the configured database principal lacks `CREATE
-  DATABASE` permission in `master`. The account test suite was therefore run
-  with a temporary in-process SQLite database override; project settings were
-  not changed.
+  database.
+- Frontend lint and production build: **passed**.
+- The configured SQL Server test run could not create its test database
+  because the database principal lacks `CREATE DATABASE` permission in
+  `master`. The tests were run with a temporary SQLite override; project
+  settings were not changed.
 
-## Review limits
+## Certificate signing
 
-This finding is specific to the social authentication flow reviewed. It is not
-a full penetration test or a claim that all application vulnerabilities have
-been identified. Validate the configured provider claims and the authenticated
-linking flow in a staging environment before production rollout.
+Added after the initial review: newly issued certificates are signed with
+Ed25519. Verification checks the signature and reports whether a certificate
+is valid, unsigned, invalid, or revoked. Certificates issued before signing was
+enabled remain unsigned and are not presented as cryptographically verified.
+
+For local development, the key-generation command stores an unencrypted
+private key outside the repository in the current user's home directory. This
+keeps the demo free, but does not protect the key if the user's account or
+device is compromised. Do not commit or share the private key, and do not
+regenerate it after issuing certificates. A shared backend needs one persistent
+key pair; individual developers' local keys cannot verify one another's
+certificates. Production deployments should use protected, persistent key
+storage.
+
+This section records the implementation and its operational limitations; it
+is not a separate security audit of the certificate-signing system.
+
+## Scope
+
+The initial review was a source-level assessment of the social authentication
+flow, not a penetration test or a full application audit. Production identity
+provider settings, tenant configuration, and live database records were not
+available. Test provider claims and the authenticated linking flow in staging
+before production rollout.

@@ -44,6 +44,8 @@ export default function CertificateVerification() {
   }, [certificateNumber])
 
   const verified = certificate?.verified === true
+  const unsigned = certificate?.verification_type === 'unsigned'
+  const invalidSignature = certificate?.signature_verified === false
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
@@ -79,12 +81,22 @@ export default function CertificateVerification() {
                 {verified
                   ? <CheckCircle2 size={19} aria-hidden="true" />
                   : <XCircle size={19} aria-hidden="true" />}
-                {verified ? 'Authentic certificate' : 'Certificate is not valid'}
+                {verified
+                  ? 'Authentic certificate'
+                  : unsigned
+                    ? 'Certificate is not digitally signed'
+                    : invalidSignature
+                      ? 'Certificate signature is invalid'
+                      : 'Certificate is not valid'}
               </div>
               <p className={`mt-2 text-sm ${verified ? 'text-emerald-700' : 'text-rose-700'}`}>
                 {verified
                   ? 'This certificate was issued by Optimum LMS and is currently valid.'
-                  : 'This certificate has been revoked and is no longer valid.'}
+                  : unsigned
+                    ? 'This certificate predates digital signing. Its status is recorded by Optimum LMS, but its authenticity cannot be confirmed with a cryptographic signature.'
+                    : invalidSignature
+                      ? 'The signed certificate details could not be authenticated. Do not rely on this certificate.'
+                      : 'This certificate has been revoked and is no longer valid.'}
               </p>
             </div>
 

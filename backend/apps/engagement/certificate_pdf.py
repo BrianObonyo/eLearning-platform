@@ -1,3 +1,4 @@
+from datetime import date
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -104,17 +105,28 @@ def render_certificate(certificate):
     _register_certificate_fonts()
     width, height = landscape(A4)
     certificate_number = str(certificate.certificate_number)
+    from .certificate_signing import verify_certificate_signature
+
+    signature_is_valid = verify_certificate_signature(certificate) is True
+    signed_payload = certificate.signed_payload if signature_is_valid else {}
     verify_url = (
         f"{settings.FRONTEND_URL.rstrip('/')}/verify/{certificate_number}"
     )
     display_id = _certificate_display_id(certificate)
-    student_name = certificate.student.get_full_name() or certificate.student.username
-    course_title = certificate.course.title
+    student_name = signed_payload.get(
+        "student_name",
+        certificate.student.get_full_name() or certificate.student.username,
+    )
+    course_title = signed_payload.get("course_title", certificate.course.title)
     instructor = (
         certificate.course.instructor.get_full_name()
         or certificate.course.instructor.username
     )
-    completed_on = certificate_completion_date(certificate)
+    completed_on = (
+        date.fromisoformat(signed_payload["completed_on"])
+        if signed_payload
+        else certificate_completion_date(certificate)
+    )
     navy = HexColor("#0A1F5C")
     blue = HexColor("#2563EB")
     sky = HexColor("#DBEAFE")

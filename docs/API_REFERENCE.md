@@ -514,10 +514,13 @@ and a QR code that links to public certificate verification.
 Public, read-only verification endpoint used by the certificate QR code. Returns
 the certificate ID, learner name when public name visibility is enabled, course
 title, completion date, issue time, and whether the certificate is currently
-valid. The learner name is omitted (returned as `null`) when the certificate
-owner has hidden it. The endpoint does not expose account IDs or revocation
-notes. The frontend displays the verification result at
-`/verify/{certificate_number}`.
+valid. Newly issued certificates include an Ed25519 signature over a snapshot
+of the certificate details; `signature_verified` reports the cryptographic
+check and `verification_type` is `ed25519`. Pre-existing certificates are
+reported as `unsigned` and are not cryptographically verified. The learner name
+is omitted (returned as `null`) when the certificate owner has hidden it. The
+endpoint does not expose account IDs or revocation notes. The frontend displays
+the verification result at `/verify/{certificate_number}`.
 
 ### `POST /api/engagement/certificates/{certificate_number}/visibility/` 🔒 — Certificate Owner
 ```json

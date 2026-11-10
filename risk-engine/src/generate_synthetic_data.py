@@ -71,7 +71,7 @@ def simulate_student(student_id: str, course_id: str, n_weeks: int) -> tuple[lis
 
     rows = []
     completion = _clip(RNG.normal(0.05, 0.02), 0.0, 0.15)
-    inactivity_streak = 0
+    inactivity_streak: int = 0
 
     for week in range(n_weeks):
         score = _clip(ability + score_slope * week + RNG.normal(0, score_noise_std), 0, 100)
@@ -96,7 +96,7 @@ def simulate_student(student_id: str, course_id: str, n_weeks: int) -> tuple[lis
         skipped_lessons = RNG.poisson(max(0.0, (1 - engagement) * 1.3))
         attendance_rate = _clip(engagement + RNG.normal(0, 0.08), 0, 1)
 
-        inactivity_streak = 0 if active_days > 0 else inactivity_streak + RNG.integers(1, 4)
+        inactivity_streak = 0 if active_days > 0 else inactivity_streak + int(RNG.integers(1, 4))
 
         rows.append({
             "student_id": student_id,

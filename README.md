@@ -25,6 +25,8 @@ optimum-erp-lms/
   server-enforced module unlocking.
 - Student community discussions, instructor dashboards, allocation
   recommendations, and early-warning risk insights.
+- Digitally signed course certificates with public signature verification and
+  revocation checks.
 - Isolated code execution for Python, JavaScript, C, C++, and Java; HTML
   activities are preview-only. Code execution requires the separate sandbox
   service and is subject to its resource limits.
@@ -39,6 +41,7 @@ python3 -m venv venv && source venv/bin/activate
 python3 -m pip install -r requirements.txt
 cp .env.example .env
 python manage.py migrate
+python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
 
@@ -58,6 +61,7 @@ python -m venv venv
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 python manage.py migrate
+python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
 
@@ -140,6 +144,16 @@ The backend uses Microsoft SQL Server in every environment. Install ODBC Driver 
 
 ## Security notes
 
+- Newly issued certificates are signed with Ed25519. For a free local demo,
+  `python manage.py generate_certificate_signing_keys` creates a key pair under
+  your user profile (`~/.optimum-lms/keys/`), outside the repository. The
+  private key is unencrypted and must stay private; never commit or share it,
+  and do not regenerate it after certificates have been issued. Each
+  developer's local key is different, so a shared backend must be configured
+  with one persistent key pair. Existing certificates issued before signing
+  was enabled are reported as unsigned. This local file setup is for demos;
+  production should use protected secret/key management. See
+  `backend/README.md` and `docs/API_REFERENCE.md`.
 - Module locking (a student can't access content or submit work for a
   module they haven't unlocked) is enforced **server-side**, verified by
   testing direct API access — see `backend/README.md` for what was tested.

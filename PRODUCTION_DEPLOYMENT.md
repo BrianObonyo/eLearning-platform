@@ -39,12 +39,20 @@ MSSQL_ODBC_DRIVER=ODBC Driver 18 for SQL Server
 MSSQL_EXTRA_PARAMS=Encrypt=yes;TrustServerCertificate=no;
 DB_CONN_MAX_AGE=60
 SANDBOX_URL=https://sandbox.internal.example.com
+CERTIFICATE_SIGNING_PRIVATE_KEY_PATH=/run/secrets/certificate-ed25519-private.pem
+CERTIFICATE_SIGNING_PUBLIC_KEY_PATH=/run/secrets/certificate-ed25519-public.pem
 ```
 
 The backend now refuses to start in production when the Django secret, host,
 or CORS origin is missing. SQL Server certificate verification must remain
 enabled in production. Allow the application SQL login only the database
 permissions it needs; do not use `sa`.
+
+Certificate signing key paths must point to protected runtime-mounted files;
+never bake the private key into the image or repository. The local key
+generation command is for development demos only. For production, prefer a
+managed key service when available and configure the application to use that
+service rather than exposing the private key file to the web process.
 
 **Deployment blocker:** the current `backend/config/settings.py` still uses
 trusted authentication with blank database user/password/port values. The

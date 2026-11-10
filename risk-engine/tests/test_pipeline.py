@@ -12,8 +12,8 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from features import build_features, FEATURE_COLUMNS, composite_score  # noqa: E402
-from predict import RiskEngine, _validate_feature_contract  # noqa: E402
+from features import build_features, FEATURE_COLUMNS, composite_score  # noqa: E402  # type: ignore[reportMissingImports]
+from predict import RiskEngine, _validate_feature_contract  # noqa: E402  # type: ignore[reportMissingImports]
 
 
 def _snapshot(week, **overrides):

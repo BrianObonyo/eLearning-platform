@@ -19,7 +19,9 @@ django.setup()
 
 from django.utils import timezone
 
-from apps.engagement.certificate_pdf import render_certificate
+# The script adds the backend directory to PYTHONPATH at runtime, but static analysis
+# still cannot resolve this Django app package from the standalone script location.
+from apps.engagement.certificate_pdf import render_certificate  # pyright: ignore[reportMissingImports]
 
 
 def main():

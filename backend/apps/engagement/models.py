@@ -55,6 +55,9 @@ class Certificate(models.Model):
     public_name_visible = models.BooleanField(default=True)
     completed_at = models.DateTimeField()
     issued_at = models.DateTimeField(auto_now_add=True)
+    signed_payload = models.JSONField(default=dict, blank=True, editable=False)
+    signature = models.CharField(max_length=128, blank=True, editable=False)
+    signing_key_id = models.CharField(max_length=64, blank=True, editable=False)
     revoked_at = models.DateTimeField(null=True, blank=True)
     revocation_reason = models.CharField(max_length=500, blank=True)
     revoked_by = models.ForeignKey(

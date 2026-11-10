@@ -21,6 +21,22 @@ from django.core.exceptions import ImproperlyConfigured  # type: ignore[import-n
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+# Local demos use a per-developer key directory outside the repository to avoid vault costs;
+# production should override these paths with a protected secret/key service.
+LOCAL_CERTIFICATE_KEY_DIR = Path.home() / ".optimum-lms" / "keys"
+CERTIFICATE_SIGNING_PRIVATE_KEY_PATH = Path(
+    os.environ.get(
+        "CERTIFICATE_SIGNING_PRIVATE_KEY_PATH",
+        str(LOCAL_CERTIFICATE_KEY_DIR / "certificate-ed25519-private.pem"),
+    )
+)
+CERTIFICATE_SIGNING_PUBLIC_KEY_PATH = Path(
+    os.environ.get(
+        "CERTIFICATE_SIGNING_PUBLIC_KEY_PATH",
+        str(LOCAL_CERTIFICATE_KEY_DIR / "certificate-ed25519-public.pem"),
+    )
+)
+
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
     "dev-only-change-this-in-production",
@@ -54,6 +70,12 @@ if not DEBUG:
         "MSSQL_DB_USER": os.environ.get("MSSQL_DB_USER"),
         "MSSQL_DB_PASSWORD": os.environ.get("MSSQL_DB_PASSWORD"),
         "MSSQL_DB_HOST": os.environ.get("MSSQL_DB_HOST"),
+        "CERTIFICATE_SIGNING_PRIVATE_KEY_PATH": os.environ.get(
+            "CERTIFICATE_SIGNING_PRIVATE_KEY_PATH"
+        ),
+        "CERTIFICATE_SIGNING_PUBLIC_KEY_PATH": os.environ.get(
+            "CERTIFICATE_SIGNING_PUBLIC_KEY_PATH"
+        ),
     }
     missing_settings = [
         name

@@ -1,7 +1,11 @@
+import os
 from datetime import timedelta
 from io import BytesIO
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -21,13 +25,48 @@ from apps.engagement.models import (
     Team,
     TeamMembership,
 )
+from apps.engagement.certificate_signing import verify_certificate_signature
 from apps.engagement.services import record_activity_completion, revoke_certificate
 from apps.enrollment.models import Enrollment
 from apps.progress.services import mark_activity_complete
 
 
-class EngagementEventTests(TestCase):
+class CertificateKeyTestMixin:
     def setUp(self):
+        super().setUp()
+        key_directory = TemporaryDirectory()
+        self.addCleanup(key_directory.cleanup)
+        private_path = Path(key_directory.name) / "private.pem"
+        public_path = Path(key_directory.name) / "public.pem"
+        private_key = Ed25519PrivateKey.generate()
+        with open(private_path, "wb") as key_file:
+            key_file.write(
+                private_key.private_bytes(
+                    encoding=serialization.Encoding.PEM,
+                    format=serialization.PrivateFormat.PKCS8,
+                    encryption_algorithm=serialization.NoEncryption(),
+                )
+            )
+        if os.name == "posix":
+            private_path.chmod(0o600)
+        with open(public_path, "wb") as key_file:
+            key_file.write(
+                private_key.public_key().public_bytes(
+                    encoding=serialization.Encoding.PEM,
+                    format=serialization.PublicFormat.SubjectPublicKeyInfo,
+                )
+            )
+        settings_override = override_settings(
+            CERTIFICATE_SIGNING_PRIVATE_KEY_PATH=str(private_path),
+            CERTIFICATE_SIGNING_PUBLIC_KEY_PATH=str(public_path),
+        )
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
+
+
+class EngagementEventTests(CertificateKeyTestMixin, TestCase):
+    def setUp(self):
+        super().setUp()
         self.world = World()
 
     def test_first_completion_updates_streak_award_certificate_and_notification(self):
@@ -51,6 +90,7 @@ class EngagementEventTests(TestCase):
         self.assertEqual(certificate.status, Certificate.Status.ISSUED)
         self.assertIsNotNone(certificate.completed_at)
         self.assertLessEqual(certificate.completed_at, certificate.issued_at)
+        self.assertTrue(verify_certificate_signature(certificate))
         self.assertEqual(
             Notification.objects.filter(recipient=w.student_1, kind="achievement_earned").count(),
             2,
@@ -65,8 +105,9 @@ class EngagementEventTests(TestCase):
         self.assertFalse(Certificate.objects.filter(student=w.student_2).exists())
 
 
-class EngagementApiTests(TestCase):
+class EngagementApiTests(CertificateKeyTestMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.world = World()
         self.student = client_for(self.world.student_1)
         self.other_student = client_for(self.world.student_2)
@@ -313,6 +354,8 @@ class EngagementApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertTrue(response.data["verified"])
+        self.assertTrue(response.data["signature_verified"])
+        self.assertEqual(response.data["verification_type"], "ed25519")
         self.assertEqual(response.data["student_name"], self.world.student_1.get_full_name() or self.world.student_1.username)
         self.assertEqual(response.data["course_title"], self.world.course_a.title)
         self.assertEqual(response.data["certificate_number"], str(certificate.certificate_number))
@@ -380,7 +423,40 @@ class EngagementApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.data["verified"])
+        self.assertTrue(response.data["signature_verified"])
         self.assertEqual(response.data["status"], Certificate.Status.REVOKED)
+
+    def test_public_certificate_verification_rejects_tampered_signed_details(self):
+        mark_activity_complete(self.world.student_1, self.world.exercise, score=90)
+        mark_activity_complete(self.world.student_1, self.world.locked_activity, score=90)
+        certificate = Certificate.objects.get(student=self.world.student_1, course=self.world.course_a)
+        certificate.signed_payload["course_title"] = "Tampered course"
+        certificate.save(update_fields=["signed_payload"])
+
+        response = self.anonymous.get(
+            f"/api/engagement/certificates/{certificate.certificate_number}/verify/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["verified"])
+        self.assertFalse(response.data["signature_verified"])
+        self.assertNotEqual(response.data["course_title"], "Tampered course")
+
+    def test_unsigned_legacy_certificate_is_not_cryptographically_verified(self):
+        certificate = Certificate.objects.create(
+            student=self.world.student_1,
+            course=self.world.course_a,
+            completed_at=timezone.now(),
+        )
+
+        response = self.anonymous.get(
+            f"/api/engagement/certificates/{certificate.certificate_number}/verify/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["verified"])
+        self.assertIsNone(response.data["signature_verified"])
+        self.assertEqual(response.data["verification_type"], "unsigned")
 
     def test_public_certificate_verification_returns_not_found_for_unknown_id(self):
         response = self.anonymous.get(

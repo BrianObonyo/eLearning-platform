@@ -225,6 +225,9 @@ def issue_certificate(student, course):
         course=course,
         completed_at=completed_at,
     )
+    from .certificate_signing import sign_certificate
+
+    sign_certificate(certificate)
     create_notification(
         student,
         "certificate_issued",
