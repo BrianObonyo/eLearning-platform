@@ -59,6 +59,50 @@ storage.
 This section records the implementation and its operational limitations; it
 is not a separate security audit of the certificate-signing system.
 
+## Private messaging
+
+**Review date:** 10 November 2026
+
+The scoped review covered participant authorization, recipient search, PDF
+uploads/downloads, HTTPS resource links, presence, read receipts, and the
+moderation-report workflow. The security-review agent reported no confirmed
+vulnerabilities in the reviewed changes.
+
+### Runtime checks
+
+- The unauthenticated local API returned **401 Unauthorized** for
+  `GET /api/messages/conversations/`.
+- After authorization to use the local development database, migration
+  `messaging.0001_initial` was applied. No other pending migrations were
+  applied.
+- Authenticated requests using disposable student, instructor, outsider, and
+  admin accounts confirmed that participants can message; non-participants
+  receive `404`; admins cannot access or send messages before a report; read
+  receipts change when the recipient opens the conversation; and presence is
+  limited to conversation participants.
+- A reported conversation was accessible to an admin while under review.
+  Administrator access was recorded, sending remained blocked, and access was
+  denied after the report was resolved.
+- All temporary accounts and test records were rolled back. The live database
+  was checked afterward: **0 conversations, 0 messages, 0 reports, 0 presence
+  records, and 0 administrator-access audit records**. No pre-existing message
+  data was available to inspect.
+- The eight messaging API tests passed using an isolated in-memory SQLite
+  test database. Frontend lint and production build passed. No confirmed
+  vulnerabilities were reported in the scoped source review.
+
+### Operational limitations
+
+The authenticated checks used disposable accounts against the configured
+local SQL Server, not production users or messages. They do not constitute a
+penetration test or a review of production configuration. Messages are not
+end-to-end encrypted. PDF header validation is not malware scanning. Before
+production use, protect database and media storage, use HTTPS, and define the
+retention and incident-response policies.
+
+This is a scoped review, not a penetration test or a full audit of the
+application.
+
 ## Scope
 
 The initial review was a source-level assessment of the social authentication

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { createContext, useContext, useState, useRef, useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GlobalFx, ScrollProgress } from './fx.jsx'
 import {
@@ -18,6 +18,7 @@ import {
   Library,
   LogOut,
   Moon,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -45,9 +46,12 @@ const goalLabels = {
   admin: 'Enrollment coverage',
 }
 
+const DashboardShellContext = createContext(false)
+
 const sharedNavItems = {
   student: [
     { to: '/dashboard/student', label: 'Dashboard', icon: LayoutDashboard, end: true, group: 'Overview' },
+    { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Messaging' },
     { to: '/dashboard/student/courses', label: 'My courses', icon: BookOpen, group: 'Learning' },
     { to: '/dashboard/student#learning-path', label: 'Learning path', icon: CalendarClock, anchor: 'learning-path', group: 'Learning', mobileVisible: false },
     { to: '/dashboard/student/assignments', label: 'Assignments', icon: ClipboardList, group: 'Learning', mobileVisible: false },
@@ -62,6 +66,7 @@ const sharedNavItems = {
   ],
   instructor: [
     { to: '/dashboard/instructor', label: 'Dashboard', icon: LayoutDashboard, end: true, group: 'Overview' },
+    { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Messaging' },
     { to: '/dashboard/instructor/content', label: 'Course content', icon: BookOpen, group: 'Teaching' },
     { to: '/dashboard/instructor/submissions', label: 'Submissions', icon: FileCheck, group: 'Teaching' },
     { to: '/dashboard/instructor/students', label: 'Students', icon: Users, group: 'Teaching' },
@@ -69,6 +74,7 @@ const sharedNavItems = {
   ],
   admin: [
     { to: '/dashboard/admin', label: 'Overview', icon: LayoutDashboard, end: true, group: 'Overview' },
+    { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Messaging' },
     { to: '/dashboard/instructor/content', label: 'Courses & content', icon: BookOpen, group: 'Management' },
     { to: '/dashboard/instructor/submissions', label: 'Submissions', icon: FileCheck, group: 'Management' },
     { to: '/dashboard/admin/community', label: 'Community', icon: Users, group: 'Management' },
@@ -76,7 +82,13 @@ const sharedNavItems = {
   ],
 }
 
-export default function DashboardLayout({
+export default function DashboardLayout(props) {
+  const insideDashboardShell = useContext(DashboardShellContext)
+  if (insideDashboardShell) return props.children
+  return <DashboardLayoutFrame {...props} />
+}
+
+function DashboardLayoutFrame({
   children,
   navItems = [],
   brandLabel = 'Optimum LMS',
@@ -215,7 +227,7 @@ export default function DashboardLayout({
   }, [])
 
   useEffect(() => {
-    if (!auth || (!notifOpen && (role !== 'student' || isNotificationsPage))) return undefined
+    if (!auth || isNotificationsPage) return undefined
     let cancelled = false
     function refreshNotifications() {
       api.get('/engagement/notifications/')
@@ -232,9 +244,7 @@ export default function DashboardLayout({
         })
     }
     const timeoutId = window.setTimeout(refreshNotifications, notifOpen ? 0 : 1500)
-    const intervalId = role === 'student' && !isNotificationsPage
-      ? window.setInterval(refreshNotifications, 5 * 60 * 1000)
-      : null
+    const intervalId = window.setInterval(refreshNotifications, 60 * 1000)
     return () => {
       cancelled = true
       window.clearTimeout(timeoutId)
@@ -336,6 +346,7 @@ export default function DashboardLayout({
   }
 
   return (
+    <DashboardShellContext.Provider value={true}>
     <div className="dashboard-shell relative flex min-h-screen overflow-visible bg-slate-100 text-slate-900" data-role={role}>
       <div className="dg-aurora" aria-hidden="true" />
       <ScrollProgress />
@@ -648,7 +659,7 @@ export default function DashboardLayout({
         </header>
 
         <main id="dashboard-main" tabIndex="-1" className="dashboard-main dg-page relative z-0 min-w-0 flex-1 bg-slate-50 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6">
-          <div key={pathname} className="dashboard-route-content">
+          <div className="dashboard-route-content">
             {children}
           </div>
         </main>
@@ -747,5 +758,6 @@ export default function DashboardLayout({
         </button>
       </nav>
     </div>
+    </DashboardShellContext.Provider>
   )
 }

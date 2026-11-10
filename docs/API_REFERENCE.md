@@ -25,7 +25,8 @@ behavioral details that are not expressed by an OpenAPI schema.
 - Role column shows who can call it: **Any** (any logged-in user),
   **Student**, **Instructor**, **Admin**, or a combination
 - Request/response bodies are JSON unless noted
-- List endpoints currently return plain JSON arrays; pagination is not configured.
+- Most list endpoints return JSON arrays; endpoints with paging or additional
+  metadata wrap their items in a `results` object.
 
 ---
 
@@ -198,6 +199,10 @@ files are not served from public media URLs.
 
 ### `GET /api/auth/me/profile-photo/` 🔒 — Owner
 Returns the signed-in user's profile image with private, no-store caching.
+The profile page shows account details and saved profile information in
+read-only mode; selecting **Edit profile** opens the bio, photo, and leaderboard
+privacy controls. Cancel discards unsaved edits, while Save changes persists
+them and returns to the read-only view.
 
 ---
 
@@ -537,6 +542,99 @@ certificates; the owner can change visibility at any time.
 A non-empty reason is required and recorded with the revoking account and time.
 If a later grade change invalidates course completion, its active certificate is
 automatically revoked with an audit reason.
+
+---
+
+## Private messaging
+
+Messaging is one-to-one. Any authenticated, active student, instructor, or
+admin can start a conversation with another active, approved, email-verified
+account. The API returns no email addresses in recipient search. Conversation
+and attachment access is checked against the authenticated user on every
+request. Sending a message also creates an in-app notification for the other
+participant. It contains the sender's display name and a link to the
+conversation, never the private message text or attachment.
+Profile photos are served through an authenticated conversation-participant
+endpoint; users outside the conversation cannot fetch them.
+
+### `GET /api/messages/recipients/?search={name}` 🔒 — Any
+Search requires at least two characters and returns up to 25 matching users:
+
+```json
+{ "results": [{ "id": 4, "name": "Brian Kimani", "role": "instructor" }] }
+```
+
+### `GET /api/messages/conversations/` 🔒 — Any
+Lists up to 100 of the caller's conversations with the other participant,
+unread count, latest message, and participant presence. Only participants see
+online/last-active status.
+
+### `POST /api/messages/conversations/` 🔒 — Any
+```json
+{ "recipient": 4 }
+```
+Returns the existing direct conversation if one exists, otherwise creates it.
+Self-messaging and ineligible accounts are rejected.
+
+### `GET /api/messages/conversations/{id}/` 🔒 — Participant / Admin reviewing a report
+Returns the latest 100 messages and `has_more`. Older pages can be requested
+with `?before={message_id}`. Opening the conversation marks the returned
+incoming messages as read. A sender sees a single tick until the recipient
+opens the conversation, then a double tick.
+
+Administrators can read a conversation only while a participant's report is
+open or in review. Each administrator request that reads conversation
+messages or downloads an attachment is recorded in the access audit.
+
+### `POST /api/messages/conversations/{id}/` 🔒 — Participant
+Accepts JSON or multipart form data. Send text (up to 5,000 characters), one
+PDF attachment (up to 10 MB), an HTTPS resource/video link, or a combination.
+PDF files are stored privately and downloaded through the authenticated route
+below; the original storage path is not returned.
+
+```json
+{
+  "content": "Here are the slides from today's session.",
+  "resource_url": "https://example.com/course-resource"
+}
+```
+
+### `POST /api/messages/presence/` 🔒 — Any
+Updates the caller's last-active time. The frontend sends this heartbeat while
+the messages page is open. Presence is shown only to the other participant in
+an existing conversation; status changes to offline after two minutes without
+a heartbeat.
+
+### `GET /api/messages/conversations/{id}/presence/` 🔒 — Participant
+Returns online status and, when offline, the last-active time. Other users'
+conversation IDs return `404`.
+
+### `GET /api/messages/conversations/{id}/participants/{user_id}/profile-photo/` 🔒 — Participant
+Returns a participant's profile image with private, no-store caching. The
+requested user must belong to the conversation, and the caller must also be a
+participant. Other users and non-participant IDs return `404`.
+
+### `POST /api/messages/conversations/{id}/reports/` 🔒 — Participant
+```json
+{ "reason": "Please review this conversation." }
+```
+Reports the conversation for administrator review. Reporting does not delete or
+edit messages.
+
+### `GET /api/messages/reports/` 🔒 — Admin
+Lists open and in-review reports. Admins can update a report using
+`PATCH /api/messages/reports/{report_id}/` with status `in_review` or
+`resolved`. Report metadata is visible to admins; conversation content remains
+restricted until a report exists.
+
+### `GET /api/messages/attachments/{message_id}/download/` 🔒 — Participant / Admin reviewing a report
+Streams the PDF as an attachment with `nosniff` and `no-store` headers. Direct
+public media URLs are not provided.
+
+Messages are retained by default; there is no timed self-destruction. They are
+not end-to-end encrypted, so avoid sending passwords or highly sensitive
+personal information. Production deployments should use HTTPS and protect
+database and media storage according to the organization's retention policy.
 
 ---
 

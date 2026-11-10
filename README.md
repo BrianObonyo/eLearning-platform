@@ -25,6 +25,10 @@ optimum-erp-lms/
   server-enforced module unlocking.
 - Student community discussions, instructor dashboards, allocation
   recommendations, and early-warning risk insights.
+- Private one-to-one messaging across student, instructor, and admin roles,
+  with read receipts, participant-only presence, PDF attachments, and links.
+- Student profiles with an explicit edit flow for bios, profile photos, and
+  optional leaderboard visibility.
 - Digitally signed course certificates with public signature verification and
   revocation checks.
 - Isolated code execution for Python, JavaScript, C, C++, and Java; HTML
