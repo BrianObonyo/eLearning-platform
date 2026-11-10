@@ -28,6 +28,7 @@ from __future__ import annotations
 import sys
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from django.db.models import F, Window
 from django.db.models.functions import RowNumber
@@ -36,8 +37,10 @@ RISK_ENGINE_SRC = Path(__file__).resolve().parent.parent.parent / "risk_engine" 
 if str(RISK_ENGINE_SRC) not in sys.path:
     sys.path.insert(0, str(RISK_ENGINE_SRC))
 
-from predict import RiskEngine  # noqa: E402  (path must be set up first)
 from schema import MIN_HISTORY_WEEKS  # noqa: E402
+
+if TYPE_CHECKING:
+    from predict import RiskEngine
 
 _engine: RiskEngine | None = None
 _engine_lock = threading.Lock()
@@ -62,6 +65,8 @@ def get_engine() -> RiskEngine:
         with _engine_lock:
             if _engine is None:
                 try:
+                    from predict import RiskEngine
+
                     _engine = RiskEngine()
                 except Exception as error:
                     raise RiskModelUnavailable("The risk model could not be loaded.") from error

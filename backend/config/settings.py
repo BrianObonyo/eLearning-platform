@@ -123,6 +123,7 @@ INSTALLED_APPS = [
     "apps.risk",
     "apps.sequencing",
     "apps.allocation",
+    "apps.messaging",
 ]
 
 
@@ -256,6 +257,10 @@ REST_FRAMEWORK = {
         "code_run": "30/minute",
         "upload": "30/hour",
         "video_progress": "120/minute",
+        "messaging_presence": "5/minute",
+        "messaging_recipients": "30/minute",
+        "messaging_send": "30/minute",
+        "messaging_reports": "10/hour",
     },
 }
 
@@ -398,6 +403,9 @@ COURSE_VIDEO_MAX_UPLOAD_MB = int(
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+MESSAGE_ATTACHMENT_MAX_UPLOAD_MB = int(
+    os.environ.get("MESSAGE_ATTACHMENT_MAX_UPLOAD_MB", "10")
+)
 
 
 # ---------------------------------------------------------------------------

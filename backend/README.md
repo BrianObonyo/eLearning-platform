@@ -3,7 +3,7 @@
 Django + Django REST Framework, organized into domain apps: `accounts`,
 `courses`, `enrollment`, `progress`, `submissions`, `quizzes`, `execution`,
 `dashboards`, `engagement`, `community`, `risk`, `sequencing`, and
-`allocation`.
+`allocation`, and `messaging`.
 
 ## Setup
 
@@ -116,6 +116,14 @@ Every endpoint below was tested against a running server, not just written:
 - **Community and allocation**: course discussions are scoped to course
   membership/ownership; admin allocation recommendations summarize instructor
   load and grading backlog.
+- **Messaging**: authenticated users can open direct conversations with any
+  active, approved, verified student, instructor, or admin. Conversation
+  membership is checked on every message and attachment request. Presence is
+  visible only to participants; messages are marked read when fetched in an
+  open conversation. PDFs are limited to 10 MB, validated as PDFs, and served
+  through an authenticated download endpoint. Admins can read message content
+  only for reported conversations, and those accesses are audited. Messages
+  are retained by default and are not end-to-end encrypted.
 - **Early-warning risk**: instructor/admin risk endpoints use the integrated
   model and weekly performance snapshots. The model is trained on synthetic
   labels; treat predictions as prompts for review, not authoritative outcomes.

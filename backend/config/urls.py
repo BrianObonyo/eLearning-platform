@@ -37,6 +37,7 @@ api_urlpatterns = [
     path("dashboard/", include("apps.dashboards.urls")),
     path("engagement/", include("apps.engagement.urls")),
     path("community/", include("apps.community.urls")),
+    path("messages/", include("apps.messaging.urls")),
     path("risk/", include("apps.risk.urls")),
     path("sequencing/", include("apps.sequencing.urls")),
     path("allocation/", include("apps.allocation.urls")),
