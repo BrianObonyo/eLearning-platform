@@ -64,7 +64,11 @@ function LearningHeatmap({ activityDays }) {
 
 function AchievementRoadmap({ achievements }) {
   if (!achievements.length) {
-    return <StudentPageMessage>No achievement goals are configured yet.</StudentPageMessage>
+    return (
+      <StudentPageMessage variant="empty" icon={Award} title="Your next badge is waiting">
+        Achievement goals will show up here as you make progress in your courses.
+      </StudentPageMessage>
+    )
   }
   return (
     <ol className="achievement-roadmap">

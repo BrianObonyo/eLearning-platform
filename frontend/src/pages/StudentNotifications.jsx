@@ -74,7 +74,16 @@ export default function StudentNotifications() {
           <button type="button" className="ml-3 inline-flex items-center gap-1 font-semibold underline" onClick={() => { setError(''); setLoading(true); setReload((value) => value + 1) }}><RotateCw size={13} /> Try again</button>
         </StudentPageMessage>
       )}
-      {!loading && !error && !notifications.length && <StudentPageMessage>You're all caught up. New reminders and learning updates will appear here.</StudentPageMessage>}
+      {!loading && !error && !notifications.length && (
+        <StudentPageMessage
+          variant="empty"
+          icon={Bell}
+          title="All quiet on the learning front"
+          action={<Link to="/dashboard/student/courses" className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-50">Explore courses <span aria-hidden="true">→</span></Link>}
+        >
+          You’re all caught up. Course reminders and learning updates will pop up here when there’s news.
+        </StudentPageMessage>
+      )}
       {!loading && notifications.length > 0 && (
         <ul className="space-y-3">
           {notifications.map((notification) => (

@@ -86,6 +86,12 @@ export default function CourseCatalog() {
     }
   }
 
+  function clearSearch() {
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('search')
+    setSearchParams(nextParams, { replace: true })
+  }
+
   function renderCourseCard(course) {
     const enrollment = enrollments.find((item) => String(item.course) === String(course.id))
     const isEnrolled = Boolean(enrollment?.is_active)
@@ -235,8 +241,12 @@ export default function CourseCatalog() {
         {loading ? (
           <div className="dg-card rounded-3xl p-6 text-sm text-slate-500">Loading courses…</div>
         ) : courses.length === 0 ? (
-          <div className="dg-card rounded-3xl p-6 text-sm text-slate-500">
-            No courses have been created yet. Ask an instructor to add one.
+          <div className="dg-card flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-8 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm"><BookOpen size={22} aria-hidden="true" /></span>
+            <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">A new adventure awaits</p>
+            <h3 className="mt-1 font-bold text-slate-900">No courses just yet</h3>
+            <p className="mt-1 max-w-md text-sm text-slate-600">Your instructors are getting things ready. Check back soon to find your next learning path.</p>
+            <Link to="/dashboard/messages" className="mt-4 inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-50">Ask an instructor <ArrowUpRight size={15} aria-hidden="true" /></Link>
           </div>
         ) : (
           <>
@@ -245,8 +255,11 @@ export default function CourseCatalog() {
               {availableCourses.length > 6 && !showAllCourses ? ` · showing ${myCourses.length} enrolled and 6 available` : ''}
             </p>
             {filteredCourses.length === 0 ? (
-              <div className="dg-card rounded-2xl p-6 text-sm text-slate-600">
-                No courses match “{searchTerm}”. Try a broader title or topic.
+              <div className="dg-card flex flex-col items-center rounded-2xl border border-dashed border-blue-200 bg-blue-50/50 p-7 text-center">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-blue-700"><Search size={19} aria-hidden="true" /></span>
+                <h3 className="mt-3 font-semibold text-slate-900">No matches for “{searchTerm}”</h3>
+                <p className="mt-1 text-sm text-slate-600">Try a different title, topic, or instructor name.</p>
+                <button type="button" onClick={clearSearch} className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Clear search</button>
               </div>
             ) : (
               <div className="space-y-8">

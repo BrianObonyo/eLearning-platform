@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, CheckCheck, FileText, Link2, LoaderCircle, MessageCircle, Plus, Search, Send, ShieldAlert, UserRound, X } from 'lucide-react'
+import { Check, CheckCheck, FileText, Link2, LoaderCircle, MessageCircle, Plus, Search, Send, ShieldAlert, Sparkles, UsersRound, X } from 'lucide-react'
 import { Helmet } from 'react-helmet-async'
 import { useSearchParams } from 'react-router-dom'
 import DashboardLayout from '../components/DashboardLayout.jsx'
@@ -61,6 +61,7 @@ export default function Messages() {
   const [messageReload, setMessageReload] = useState(0)
   const endOfMessagesRef = useRef(null)
   const attachmentInputRef = useRef(null)
+  const recipientSearchRef = useRef(null)
   const handledDeepLinkRef = useRef(null)
 
   function clearMessages() {
@@ -353,6 +354,15 @@ export default function Messages() {
   }
 
   const canSend = Boolean(selectedId && !isAdminView)
+  const messageStarters = [
+    'Hi! What are you learning today?',
+    'Could you help me with a course question?',
+    'Want to study together?',
+  ]
+
+  function focusRecipientSearch() {
+    recipientSearchRef.current?.focus()
+  }
 
   return (
     <DashboardLayout role={auth?.role}>
@@ -374,7 +384,7 @@ export default function Messages() {
               <label htmlFor="recipient-search" className="mb-2 block text-sm font-semibold text-slate-800">Start a conversation</label>
               <div className="relative">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                <input id="recipient-search" value={search} onChange={(event) => { const value = event.target.value; setSearch(value); if (value.trim().length < 2) { setRecipients([]); setSearchError('') } }} placeholder="Search people by name" className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" autoComplete="off" />
+                <input ref={recipientSearchRef} id="recipient-search" value={search} onChange={(event) => { const value = event.target.value; setSearch(value); if (value.trim().length < 2) { setRecipients([]); setSearchError('') } }} placeholder="Search people by name" className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" autoComplete="off" />
               </div>
               {search.length > 0 && search.length < 2 && <p className="mt-2 text-xs text-slate-500">Enter at least two characters.</p>}
               {searchError && <p role="alert" className="mt-2 text-xs text-rose-700">{searchError}</p>}
@@ -415,7 +425,16 @@ export default function Messages() {
 
             <div className="p-3">
               <h2 className="px-2 pb-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Recent conversations</h2>
-              {conversations.length === 0 ? <p className="px-2 py-4 text-sm text-slate-500">Search for a person above to start a conversation.</p> : (
+              {conversations.length === 0 ? (
+                <div className="mx-1 rounded-2xl border border-dashed border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-blue-700 shadow-sm"><UsersRound size={20} /></span>
+                  <p className="mt-3 text-sm font-bold text-slate-900">Your study crew starts here</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">Find a classmate or instructor and swap ideas, questions, or a little encouragement.</p>
+                  <button type="button" onClick={focusRecipientSearch} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                    Find someone to message <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              ) : (
                 <ul className="space-y-1">
                   {conversations.map((conversation) => {
                     const person = conversation.participant
@@ -442,10 +461,23 @@ export default function Messages() {
 
           <section className={`${selectedId ? '' : 'hidden lg:flex'} min-w-0 flex-col`}>
             {!selectedId ? (
-              <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center lg:flex">
-                <span className="grid h-16 w-16 place-items-center rounded-2xl bg-blue-50 text-blue-700"><MessageCircle size={28} /></span>
-                <h2 className="mt-4 text-lg font-bold text-slate-900">Your learning conversations</h2>
-                <p className="mt-1 max-w-sm text-sm text-slate-500">Select a conversation or find a student, instructor, or admin to message.</p>
+              <div className="hidden flex-1 flex-col items-center justify-center overflow-hidden px-6 py-10 text-center lg:flex">
+                <div className="relative mb-5 grid h-28 w-36 place-items-center">
+                  <span className="absolute left-1 top-5 grid h-12 w-14 -rotate-6 place-items-center rounded-2xl rounded-bl-sm bg-indigo-100 text-indigo-700 shadow-sm"><MessageCircle size={22} /></span>
+                  <span className="absolute right-1 top-2 grid h-14 w-16 rotate-6 place-items-center rounded-2xl rounded-br-sm bg-blue-600 text-white shadow-lg shadow-blue-200"><MessageCircle size={25} /></span>
+                  <Sparkles size={19} className="absolute right-0 bottom-2 text-amber-500" aria-hidden="true" />
+                  <span className="absolute bottom-1 left-7 h-2 w-2 rounded-full bg-indigo-300" />
+                </div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{conversations.length === 0 ? 'A fresh start' : 'Your people are here'}</p>
+                <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900">{conversations.length === 0 ? 'Ready for your first hello?' : 'Pick up where you left off'}</h2>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
+                  {conversations.length === 0
+                    ? 'Learning is better together. Find a classmate or instructor and kick things off with a question, a tip, or a friendly hello.'
+                    : 'Choose a conversation on the left, or find someone new to share ideas and course questions.'}
+                </p>
+                <button type="button" onClick={focusRecipientSearch} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+                  <UsersRound size={16} aria-hidden="true" /> Find someone to message
+                </button>
               </div>
             ) : (
               <>
@@ -475,7 +507,27 @@ export default function Messages() {
                 <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-3 py-4 sm:px-6">
                   {hasMore && <div className="text-center"><button type="button" disabled={loadingOlder} onClick={loadOlderMessages} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60">{loadingOlder ? 'Loading…' : 'Load older messages'}</button></div>}
                   {loadingMessages && messages.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Loading conversation…</p>}
-                  {!loadingMessages && messages.length === 0 && <div className="py-10 text-center"><UserRound size={24} className="mx-auto text-slate-400" /><p className="mt-2 text-sm text-slate-500">No messages yet. Start the conversation below.</p></div>}
+                  {!loadingMessages && messages.length === 0 && (
+                    <div className="mx-auto my-6 max-w-lg rounded-3xl border border-blue-100 bg-white px-5 py-7 text-center shadow-sm sm:px-8">
+                      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700"><MessageCircle size={23} /></span>
+                      <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">{canSend ? 'The first message is yours' : 'Conversation review'}</p>
+                      <h3 className="mt-1 text-lg font-bold text-slate-900">{canSend ? 'Break the ice 👋' : 'No messages in this conversation'}</h3>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {canSend
+                          ? 'A quick hello can turn into a great study tip, a helpful answer, or a new connection.'
+                          : 'There are no messages available to review in this report.'}
+                      </p>
+                      {canSend && (
+                        <div className="mt-5 flex flex-wrap justify-center gap-2">
+                          {messageStarters.map((starter) => (
+                            <button key={starter} type="button" onClick={() => setMessageText(starter)} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                              {starter}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {messages.map((message, messageIndex) => {
                     const link = message.resource_url ? safeLink(message.resource_url) : null
                     const showAvatar = !message.is_mine

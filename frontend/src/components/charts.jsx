@@ -1,4 +1,5 @@
 import { smoothPath, uid, radarPoint, useCountUp, useReveal, useSpotlight } from '../hooks/useDashboardFx.js'
+import { Sparkles } from 'lucide-react'
 
 /* ------------------------------------------------------------------ */
 /* card shell                                                           */
@@ -376,7 +377,12 @@ export function ErrorState({ message, onRetry }) {
 }
 
 export function EmptyState({ message }) {
-  return <p style={{ color: 'var(--mut)', fontSize: 13 }}>{message}</p>
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-dashed border-blue-200 bg-blue-50/60 px-3 py-3 text-sm text-slate-600" role="status">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-blue-700"><Sparkles size={15} aria-hidden="true" /></span>
+      <span>{message}</span>
+    </div>
+  )
 }
 
 if (typeof document !== 'undefined' && !document.getElementById('dg-skel-kf')) {

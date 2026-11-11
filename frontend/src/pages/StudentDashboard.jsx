@@ -234,14 +234,15 @@ export default function StudentDashboard() {
         )}
 
         {!loading && !error && !course && (
-          <section className="dg-card rounded-2xl p-6 sm:p-8">
+          <section className="dg-card relative overflow-hidden rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6 sm:p-8">
             <div className="flex max-w-xl flex-col items-start gap-4">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-100 text-blue-800">
-                <BookOpen size={22} aria-hidden="true" />
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm">
+                <Sparkles size={22} aria-hidden="true" />
               </span>
               <div>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Your next chapter</p>
                 <h2 className="text-lg font-bold text-slate-900">No learning path yet</h2>
-                <p className="mt-1 text-sm text-slate-600">You have not enrolled in a learning path yet.</p>
+                <p className="mt-1 text-sm text-slate-600">Choose a course to turn your curiosity into progress. Your learning journey starts with one small step.</p>
               </div>
               <button
                 type="button"
@@ -528,8 +529,8 @@ export default function StudentDashboard() {
                         })}
                       </ul>
                     ) : (
-                      <p className="mt-3 text-sm text-slate-600" role="status">
-                        No achievements are available yet.
+                      <p className="mt-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/60 px-3 py-2 text-sm text-slate-600" role="status">
+                        Your first achievement is waiting in your next learning milestone.
                       </p>
                     )}
                     {sectionToggle('achievements', engagement.achievements, 'achievements')}

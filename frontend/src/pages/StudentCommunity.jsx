@@ -142,10 +142,12 @@ export default function StudentCommunity() {
       )}
       {loading && <StudentPageMessage>Loading your courses and discussions…</StudentPageMessage>}
       {!loading && enrollments.length === 0 && (
-        <section className="dg-card rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="font-semibold text-slate-900">Join a course to take part</h2>
-          <p className="mt-1 text-sm text-slate-600">Course discussions are limited to learners who are enrolled.</p>
-          <Link to="/dashboard/student/courses" className="mt-4 inline-flex rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Browse courses</Link>
+        <section className="dg-card flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-8 text-center">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm"><BookOpen size={22} aria-hidden="true" /></span>
+          <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Better together</p>
+          <h2 className="mt-1 font-bold text-slate-900">Your community is one course away</h2>
+          <p className="mt-1 max-w-md text-sm text-slate-600">Join a course to meet other learners, trade useful tips, and start your first discussion.</p>
+          <Link to="/dashboard/student/courses" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800">Browse courses <span aria-hidden="true">→</span></Link>
         </section>
       )}
       {!loading && enrollments.length > 0 && (

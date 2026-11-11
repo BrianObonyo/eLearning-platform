@@ -428,7 +428,7 @@ export default function InstructorStudents() {
                   </div>
                 </>
               ) : (
-                <p className="px-5 py-8 text-center text-sm text-text-muted" role="status">
+                <p className="mx-4 my-4 rounded-xl border border-dashed border-blue-200 bg-blue-50/60 px-5 py-8 text-center text-sm text-slate-600" role="status">
                   {allStudents.length ? 'No students match your search and filters.' : 'No registered students yet.'}
                 </p>
               )}
@@ -486,7 +486,7 @@ export default function InstructorStudents() {
                   </div>
                 )}
               </ExpandableList>
-            ) : <p className="py-3 text-sm text-text-muted" role="status">No students enrolled in this course yet.</p>}
+            ) : <p className="rounded-xl border border-dashed border-blue-200 bg-blue-50/60 px-4 py-3 text-sm text-slate-600" role="status">Your students will appear here when someone enrolls in this course.</p>}
           </div>
         )}
       </div>

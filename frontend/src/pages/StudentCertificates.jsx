@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Award, Copy, Download, Eye, EyeOff, RotateCw, ShieldCheck, XCircle } from 'lucide-react'
+import { Award, ArrowUpRight, Copy, Download, Eye, EyeOff, RotateCw, ShieldCheck, XCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import StudentPage, { StudentPageMessage } from '../components/StudentPage.jsx'
 import { api } from '../lib/api.js'
@@ -79,11 +79,12 @@ export default function StudentCertificates() {
         </StudentPageMessage>
       )}
       {!loading && !error && !certificates.length && (
-        <section className="dg-card rounded-2xl border border-slate-200 bg-white p-8 text-center">
-          <Award size={34} className="mx-auto text-blue-700" aria-hidden="true" />
-          <h2 className="mt-3 font-semibold text-slate-900">Your certificates will appear here</h2>
-          <p className="mt-1 text-sm text-slate-600">Complete the required work in an enrolled course to earn a certificate.</p>
-          <Link to="/dashboard/student/courses" className="mt-4 inline-flex rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">View my courses</Link>
+        <section className="dg-card flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-8 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm"><Award size={28} aria-hidden="true" /></span>
+          <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Every expert was once a beginner</p>
+          <h2 className="mt-1 font-bold text-slate-900">Your next achievement starts here</h2>
+          <p className="mt-1 max-w-md text-sm text-slate-600">Complete the required work in an enrolled course and your certificate will be waiting right here.</p>
+          <Link to="/dashboard/student/courses" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800">Explore my courses <ArrowUpRight size={15} aria-hidden="true" /></Link>
         </section>
       )}
       {!loading && certificates.length > 0 && (

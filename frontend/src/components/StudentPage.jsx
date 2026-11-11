@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async'
+import { Sparkles } from 'lucide-react'
 import DashboardLayout from './DashboardLayout.jsx'
 import { useAuth } from '../context/useAuth.js'
 
@@ -35,7 +36,20 @@ export default function StudentPage({
   )
 }
 
-export function StudentPageMessage({ children, tone = 'neutral', role }) {
+export function StudentPageMessage({ children, tone = 'neutral', role, variant = 'message', icon: Icon = Sparkles, title, action }) {
+  if (variant === 'empty' && tone === 'neutral') {
+    return (
+      <section className="flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-5 py-8 text-center sm:px-8" role={role || 'status'}>
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm">
+          <Icon size={22} aria-hidden="true" />
+        </span>
+        {title && <h2 className="mt-4 text-base font-bold text-slate-900">{title}</h2>}
+        <div className={`max-w-xl text-sm leading-relaxed text-slate-600 ${title ? 'mt-1' : 'mt-3'}`}>{children}</div>
+        {action && <div className="mt-4">{action}</div>}
+      </section>
+    )
+  }
+
   const styles = {
     neutral: 'border-slate-200 bg-white text-slate-600',
     error: 'border-rose-200 bg-rose-50 text-rose-800',

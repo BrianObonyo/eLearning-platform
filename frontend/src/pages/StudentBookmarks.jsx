@@ -40,7 +40,16 @@ export default function StudentBookmarks() {
           </button>
         </StudentPageMessage>
       )}
-      {!loading && !error && !items.length && <StudentPageMessage>Save a lesson bookmark from your course page to find it here.</StudentPageMessage>}
+      {!loading && !error && !items.length && (
+        <StudentPageMessage
+          variant="empty"
+          icon={Bookmark}
+          title="Your next great lesson is one save away"
+          action={<Link to="/dashboard/student/courses" className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"><ArrowUpRight size={15} aria-hidden="true" /> Explore courses</Link>}
+        >
+          Bookmark lessons as you explore, and we’ll keep them handy for your next study session.
+        </StudentPageMessage>
+      )}
       {!loading && items.length > 0 && (
         <ul className="grid gap-3 md:grid-cols-2">
           {items.map((item) => (

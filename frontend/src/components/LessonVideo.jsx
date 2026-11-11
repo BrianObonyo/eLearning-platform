@@ -41,9 +41,11 @@ export default function LessonVideo({ lessonId, url, track = false, showSummary 
   const [playerStatus, setPlayerStatus] = useState('loading')
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
   const [progressError, setProgressError] = useState('')
+  const [scrubFeedback, setScrubFeedback] = useState(null)
   const [retryCount, setRetryCount] = useState(0)
   const hostRef = useRef(null)
   const videoRef = useRef(null)
+  const scrubTimerRef = useRef(null)
 
   const trackable = track && (parsed?.kind === 'youtube' || parsed?.kind === 'file') && (!uploadedVideo || !!uploadedSource)
   const summaryKey = `${lessonId}:${url}:${summaryRetryCount}`
@@ -80,6 +82,22 @@ export default function LessonVideo({ lessonId, url, track = false, showSummary 
       window.removeEventListener('offline', updateNetworkStatus)
     }
   }, [])
+
+  useEffect(() => () => window.clearTimeout(scrubTimerRef.current), [])
+
+  function handleSeeking(event) {
+    window.clearTimeout(scrubTimerRef.current)
+    setScrubFeedback(event.currentTarget.currentTime)
+  }
+
+  function handleSeeked(event) {
+    setScrubFeedback(event.currentTarget.currentTime)
+    scrubTimerRef.current = window.setTimeout(() => setScrubFeedback(null), 650)
+  }
+
+  function handleVideoTimeUpdate(event) {
+    if (event.currentTarget.seeking) setScrubFeedback(event.currentTarget.currentTime)
+  }
 
   // Instructor view: who has watched this lesson's video.
   useEffect(() => {
@@ -257,6 +275,9 @@ export default function LessonVideo({ lessonId, url, track = false, showSummary 
             onWaiting={() => setPlayerStatus('processing')}
             onPlaying={() => setPlayerStatus('ready')}
             onError={() => setPlayerStatus('missing')}
+            onSeeking={handleSeeking}
+            onSeeked={handleSeeked}
+            onTimeUpdate={handleVideoTimeUpdate}
           />
         )}
         {parsed.kind === 'vimeo' && (
@@ -271,6 +292,13 @@ export default function LessonVideo({ lessonId, url, track = false, showSummary 
             allow="accelerometer; encrypted-media; picture-in-picture"
             onLoad={() => setPlayerStatus('ready')}
           />
+        )}
+        {parsed.kind === 'file' && scrubFeedback !== null && (
+          <div className="video-scrub-feedback" aria-hidden="true">
+            <span className="video-scrub-feedback-bars"><i /><i /><i /><i /><i /></span>
+            <span>Jumping to</span>
+            <strong>{fmt(scrubFeedback)}</strong>
+          </div>
         )}
         {status !== 'ready' && (
           <div className={`absolute inset-x-0 top-0 flex items-center justify-between gap-3 bg-slate-950/85 px-4 py-3 text-sm text-white ${status === 'loading' || status === 'processing' ? 'pointer-events-none' : ''}`} role={status === 'missing' || status === 'error' ? 'alert' : 'status'}>
