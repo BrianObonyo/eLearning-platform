@@ -53,11 +53,7 @@ class MessagingApiTests(TestCase):
         )
         self.assertEqual(sent.status_code, 201, sent.data)
         self.assertFalse(sent.data["read"])
-        self.assertEqual(
-            sent.data["sender_profile_photo_url"],
-            f"/messages/conversations/{conversation.pk}/participants/"
-            f"{self.world.student_1.pk}/profile-photo/",
-        )
+        self.assertIsNone(sent.data["sender_profile_photo_url"])
         notification = Notification.objects.get(
             recipient=self.world.instructor_a,
             kind="private_message",
@@ -81,6 +77,8 @@ class MessagingApiTests(TestCase):
             f"/api/messages/conversations/{conversation.pk}/"
         )
         self.assertEqual(received.status_code, 200, received.data)
+        self.assertIsNone(received.data["results"][0]["sender_profile_photo_url"])
+        self.assertIsNone(received.data["participant"]["profile_photo_url"])
         self.authenticate(self.world.student_1)
         refreshed = self.client.get(
             f"/api/messages/conversations/{conversation.pk}/"
@@ -245,6 +243,18 @@ class MessagingApiTests(TestCase):
                         b"private profile photo",
                         content_type="image/jpeg",
                     ),
+                )
+                self.authenticate(self.world.student_1)
+                sent = self.client.post(
+                    f"/api/messages/conversations/{conversation.pk}/",
+                    {"content": "Photo-enabled message."},
+                    format="json",
+                )
+                self.assertEqual(sent.status_code, 201, sent.data)
+                self.assertEqual(
+                    sent.data["sender_profile_photo_url"],
+                    f"/messages/conversations/{conversation.pk}/participants/"
+                    f"{self.world.student_1.pk}/profile-photo/",
                 )
                 photo_url = (
                     f"/api/messages/conversations/{conversation.pk}/participants/"

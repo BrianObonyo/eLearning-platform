@@ -577,7 +577,7 @@ function DashboardLayoutFrame({
                     )}
                     {!notificationsLoading && !notificationsError && notifications.length === 0 && (
                       <div className="flex flex-col items-center px-4 py-6 text-center">
-                        <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Bell size={18} aria-hidden="true" /></span>
+                        <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-teal-soft text-accent-teal"><Bell size={18} aria-hidden="true" /></span>
                         <p className="mt-2 text-sm font-semibold text-slate-800">All caught up!</p>
                         <p className="mt-1 text-xs text-slate-500">We’ll let you know when there’s something new.</p>
                       </div>

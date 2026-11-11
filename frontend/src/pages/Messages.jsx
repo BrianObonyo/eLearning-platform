@@ -426,8 +426,8 @@ export default function Messages() {
             <div className="p-3">
               <h2 className="px-2 pb-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Recent conversations</h2>
               {conversations.length === 0 ? (
-                <div className="mx-1 rounded-2xl border border-dashed border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-blue-700 shadow-sm"><UsersRound size={20} /></span>
+                <div className="mx-1 rounded-2xl border border-dashed border-accent-teal-border bg-linear-to-br from-blue-50 to-accent-teal-soft p-4">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-accent-teal shadow-sm"><UsersRound size={20} /></span>
                   <p className="mt-3 text-sm font-bold text-slate-900">Your study crew starts here</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">Find a classmate or instructor and swap ideas, questions, or a little encouragement.</p>
                   <button type="button" onClick={focusRecipientSearch} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
@@ -463,7 +463,7 @@ export default function Messages() {
             {!selectedId ? (
               <div className="hidden flex-1 flex-col items-center justify-center overflow-hidden px-6 py-10 text-center lg:flex">
                 <div className="relative mb-5 grid h-28 w-36 place-items-center">
-                  <span className="absolute left-1 top-5 grid h-12 w-14 -rotate-6 place-items-center rounded-2xl rounded-bl-sm bg-indigo-100 text-indigo-700 shadow-sm"><MessageCircle size={22} /></span>
+                  <span className="absolute left-1 top-5 grid h-12 w-14 -rotate-6 place-items-center rounded-2xl rounded-bl-sm bg-accent-teal-soft text-accent-teal shadow-sm"><MessageCircle size={22} /></span>
                   <span className="absolute right-1 top-2 grid h-14 w-16 rotate-6 place-items-center rounded-2xl rounded-br-sm bg-blue-600 text-white shadow-lg shadow-blue-200"><MessageCircle size={25} /></span>
                   <Sparkles size={19} className="absolute right-0 bottom-2 text-amber-500" aria-hidden="true" />
                   <span className="absolute bottom-1 left-7 h-2 w-2 rounded-full bg-indigo-300" />
@@ -508,9 +508,9 @@ export default function Messages() {
                   {hasMore && <div className="text-center"><button type="button" disabled={loadingOlder} onClick={loadOlderMessages} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60">{loadingOlder ? 'Loading…' : 'Load older messages'}</button></div>}
                   {loadingMessages && messages.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Loading conversation…</p>}
                   {!loadingMessages && messages.length === 0 && (
-                    <div className="mx-auto my-6 max-w-lg rounded-3xl border border-blue-100 bg-white px-5 py-7 text-center shadow-sm sm:px-8">
-                      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700"><MessageCircle size={23} /></span>
-                      <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">{canSend ? 'The first message is yours' : 'Conversation review'}</p>
+                    <div className="mx-auto my-6 max-w-lg rounded-3xl border border-accent-teal-border bg-white px-5 py-7 text-center shadow-sm sm:px-8">
+                      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-linear-to-br from-blue-100 to-accent-teal-soft text-accent-teal"><MessageCircle size={23} /></span>
+                      <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-accent-teal">{canSend ? 'The first message is yours' : 'Conversation review'}</p>
                       <h3 className="mt-1 text-lg font-bold text-slate-900">{canSend ? 'Break the ice 👋' : 'No messages in this conversation'}</h3>
                       <p className="mt-1 text-sm text-slate-500">
                         {canSend

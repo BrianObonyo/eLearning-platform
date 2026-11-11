@@ -16,8 +16,10 @@
   --color-success: #10b981;
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
-  --color-accent-violet: #7c3aed;
-  --color-accent-violet-hover: #5b21b6;
+  --color-accent-teal: #0f766e;
+  --color-accent-teal-hover: #115e59;
+  --color-accent-teal-soft: #f0fdfa;
+  --color-accent-teal-border: #99f6e4;
 
   --color-paper: #ffffff;
   --color-panel: #f8fafc;
@@ -2080,14 +2082,6 @@ select {
   gap: 0.5rem;
 }
 
-.dashboard-shell[data-role='student'] .student-dashboard-eyebrow::before {
-  width: 1.25rem;
-  height: 2px;
-  border-radius: 999px;
-  background: #a95535;
-  content: '';
-}
-
 .dashboard-shell[data-role='student'] .student-learning-hero {
   position: relative;
   min-height: 220px;
@@ -3455,13 +3449,7 @@ select {
 }
 
 .dashboard-shell[data-role='student'] .student-dashboard-eyebrow {
-  color: #1477ad;
-}
-
-.dashboard-shell[data-role='student'] .student-dashboard-eyebrow::before {
-  width: 1.5rem;
-  height: 3px;
-  background: linear-gradient(90deg, #049fd9, #65c8d0);
+  color: var(--color-accent-teal);
 }
 
 .dashboard-shell[data-role='student'] .dg-card {

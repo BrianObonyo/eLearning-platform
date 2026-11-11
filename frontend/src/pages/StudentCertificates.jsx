@@ -79,8 +79,8 @@ export default function StudentCertificates() {
         </StudentPageMessage>
       )}
       {!loading && !error && !certificates.length && (
-        <section className="dg-card flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-8 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm"><Award size={28} aria-hidden="true" /></span>
+        <section className="dg-card flex flex-col items-center rounded-3xl border border-accent-teal-border bg-linear-to-br from-blue-50 via-white to-accent-teal-soft p-8 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-accent-teal shadow-sm"><Award size={28} aria-hidden="true" /></span>
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Every expert was once a beginner</p>
           <h2 className="mt-1 font-bold text-slate-900">Your next achievement starts here</h2>
           <p className="mt-1 max-w-md text-sm text-slate-600">Complete the required work in an enrolled course and your certificate will be waiting right here.</p>

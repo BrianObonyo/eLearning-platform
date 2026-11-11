@@ -378,8 +378,8 @@ export function ErrorState({ message, onRetry }) {
 
 export function EmptyState({ message }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-dashed border-blue-200 bg-blue-50/60 px-3 py-3 text-sm text-slate-600" role="status">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-blue-700"><Sparkles size={15} aria-hidden="true" /></span>
+    <div className="flex items-center gap-2 rounded-xl border border-dashed border-accent-teal-border bg-accent-teal-soft px-3 py-3 text-sm text-slate-600" role="status">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-accent-teal"><Sparkles size={15} aria-hidden="true" /></span>
       <span>{message}</span>
     </div>
   )

@@ -854,8 +854,8 @@ export default function InstructorContent() {
               {coursesLoading ? (
                 <p className="text-sm text-text-muted" role="status">Loading your courses…</p>
               ) : courses.length === 0 ? (
-                <div className="flex items-start gap-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/60 p-4">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-blue-700"><BookOpen size={18} aria-hidden="true" /></span>
+                <div className="flex items-start gap-3 rounded-xl border border-dashed border-accent-teal-border bg-accent-teal-soft/60 p-4">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-accent-teal"><BookOpen size={18} aria-hidden="true" /></span>
                   <div>
                     <p className="text-sm font-semibold text-slate-900">Your next course starts here</p>
                     <p className="mt-1 text-sm text-slate-600">{isAdmin ? 'No courses are available yet. Create one below to start building a curriculum.' : "You don't have any courses yet. Create one below to start building your curriculum."}</p>
@@ -1115,8 +1115,8 @@ export default function InstructorContent() {
                     ))}
                   </div>
                 ) : (
-                  <div className="flex items-start gap-2 rounded-lg border border-dashed border-blue-200 bg-blue-50/50 p-3 text-sm text-slate-600" role="status">
-                    <CirclePlus size={17} className="mt-0.5 shrink-0 text-blue-700" aria-hidden="true" />
+                  <div className="flex items-start gap-2 rounded-lg border border-dashed border-accent-teal-border bg-accent-teal-soft/60 p-3 text-sm text-slate-600" role="status">
+                    <CirclePlus size={17} className="mt-0.5 shrink-0 text-accent-teal" aria-hidden="true" />
                     <span>No modules yet. Add your first section to start the course outline.</span>
                   </div>
                 )}
@@ -1169,8 +1169,8 @@ export default function InstructorContent() {
                       ))}
                     </div>
                   ) : (
-                    <div className="flex items-start gap-2 rounded-lg border border-dashed border-blue-200 bg-blue-50/50 p-3 text-sm text-slate-600" role="status">
-                      <FileText size={17} className="mt-0.5 shrink-0 text-blue-700" aria-hidden="true" />
+                    <div className="flex items-start gap-2 rounded-lg border border-dashed border-accent-teal-border bg-accent-teal-soft/60 p-3 text-sm text-slate-600" role="status">
+                      <FileText size={17} className="mt-0.5 shrink-0 text-accent-teal" aria-hidden="true" />
                       <span>No lessons yet. Add one below to bring this module to life.</span>
                     </div>
                   )}
@@ -1287,7 +1287,7 @@ export default function InstructorContent() {
                     <button type="button" aria-label={`Delete ${a.title}`} onClick={() => deleteAttachment(a)} className="rounded p-1.5 text-rose-700 hover:bg-rose-50"><Trash2 size={15} /></button>
                   </div>
                 ))}
-                {attachments.length === 0 && <p className="rounded-lg border border-dashed border-blue-200 bg-blue-50/50 px-3 py-2 text-sm text-slate-600" role="status">No resources yet. Add a handout or helpful link below.</p>}
+                {attachments.length === 0 && <p className="rounded-lg border border-dashed border-accent-teal-border bg-accent-teal-soft/60 px-3 py-2 text-sm text-slate-600" role="status">No resources yet. Add a handout or helpful link below.</p>}
               </div>
 
               <form onSubmit={handleUploadPdf} className="mt-4 space-y-2 border-t border-line pt-4">

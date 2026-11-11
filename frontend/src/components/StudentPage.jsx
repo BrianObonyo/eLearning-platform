@@ -39,8 +39,8 @@ export default function StudentPage({
 export function StudentPageMessage({ children, tone = 'neutral', role, variant = 'message', icon: Icon = Sparkles, title, action }) {
   if (variant === 'empty' && tone === 'neutral') {
     return (
-      <section className="flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-5 py-8 text-center sm:px-8" role={role || 'status'}>
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm">
+      <section className="flex flex-col items-center rounded-3xl border border-accent-teal-border bg-linear-to-br from-blue-50 via-white to-accent-teal-soft px-5 py-8 text-center sm:px-8" role={role || 'status'}>
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-accent-teal shadow-sm">
           <Icon size={22} aria-hidden="true" />
         </span>
         {title && <h2 className="mt-4 text-base font-bold text-slate-900">{title}</h2>}

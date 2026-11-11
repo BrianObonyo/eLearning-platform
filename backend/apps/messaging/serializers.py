@@ -36,7 +36,7 @@ class ParticipantPresenceSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
     role = serializers.CharField()
-    profile_photo_url = serializers.CharField()
+    profile_photo_url = serializers.CharField(allow_null=True)
     online = serializers.BooleanField()
     last_active_at = serializers.DateTimeField(allow_null=True)
 
@@ -68,8 +68,10 @@ class MessageSerializer(serializers.ModelSerializer):
     def get_sender_name(self, message):
         return message.sender.get_full_name() or message.sender.username
 
-    @extend_schema_field(OpenApiTypes.STR)
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_sender_profile_photo_url(self, message):
+        if not message.sender.profile_photo:
+            return None
         return participant_profile_photo_path(
             message.conversation_id,
             message.sender_id,
@@ -120,9 +122,10 @@ class ConversationSerializer(serializers.ModelSerializer):
             "id": participant.pk,
             "name": participant.get_full_name() or participant.username,
             "role": participant.role,
-            "profile_photo_url": participant_profile_photo_path(
-                conversation.pk,
-                participant.pk,
+            "profile_photo_url": (
+                participant_profile_photo_path(conversation.pk, participant.pk)
+                if participant.profile_photo
+                else None
             ),
             "online": online,
             "last_active_at": (

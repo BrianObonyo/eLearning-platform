@@ -142,8 +142,8 @@ export default function StudentCommunity() {
       )}
       {loading && <StudentPageMessage>Loading your courses and discussions…</StudentPageMessage>}
       {!loading && enrollments.length === 0 && (
-        <section className="dg-card flex flex-col items-center rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-8 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm"><BookOpen size={22} aria-hidden="true" /></span>
+        <section className="dg-card flex flex-col items-center rounded-3xl border border-accent-teal-border bg-linear-to-br from-blue-50 via-white to-accent-teal-soft p-8 text-center">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-accent-teal shadow-sm"><BookOpen size={22} aria-hidden="true" /></span>
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Better together</p>
           <h2 className="mt-1 font-bold text-slate-900">Your community is one course away</h2>
           <p className="mt-1 max-w-md text-sm text-slate-600">Join a course to meet other learners, trade useful tips, and start your first discussion.</p>
@@ -153,7 +153,7 @@ export default function StudentCommunity() {
       {!loading && enrollments.length > 0 && (
         <div className="space-y-5">
           <section className="dg-card overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="bg-linear-to-r from-blue-50 via-white to-indigo-50 p-5 sm:p-7">
+            <div className="bg-linear-to-r from-blue-50 via-white to-accent-teal-soft p-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-800">
@@ -224,8 +224,8 @@ export default function StudentCommunity() {
             )}
             <div className="space-y-4 p-4 sm:p-6">
               {!visibleThreads.length ? (
-                <div className="rounded-2xl border border-dashed border-blue-200 bg-blue-50/60 px-5 py-8 text-center">
-                  <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-white text-blue-700 shadow-sm">
+                <div className="rounded-2xl border border-dashed border-accent-teal-border bg-accent-teal-soft/60 px-5 py-8 text-center">
+                  <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-white text-accent-teal shadow-sm">
                     <MessageSquareText size={21} aria-hidden="true" />
                   </span>
                   <h3 className="mt-3 font-semibold text-slate-900">Start the first conversation</h3>

@@ -100,7 +100,7 @@ export default function StudentProfile() {
         <div className="max-w-4xl space-y-5">
           {!editing && (
             <section className="dg-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-col gap-5 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-5 sm:flex-row sm:items-center sm:p-7">
+              <div className="flex flex-col gap-5 bg-linear-to-br from-blue-50 via-white to-accent-teal-soft p-5 sm:flex-row sm:items-center sm:p-7">
                 <div className="flex min-w-0 flex-1 items-center gap-4">
                   <div className="relative shrink-0">
                     <ProfilePhoto
@@ -149,7 +149,7 @@ export default function StudentProfile() {
           )}
 
           {editing && <form onSubmit={saveProfile} className="dg-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <section className="flex flex-col gap-5 border-b border-slate-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-5 sm:flex-row sm:items-center sm:p-7">
+            <section className="flex flex-col gap-5 border-b border-slate-200 bg-linear-to-br from-blue-50 via-white to-accent-teal-soft p-5 sm:flex-row sm:items-center sm:p-7">
               <div className="flex shrink-0 items-center gap-4">
                 <div className="relative">
                   {preview ? (

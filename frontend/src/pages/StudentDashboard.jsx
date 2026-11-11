@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Award, BookOpen, CalendarClock, CheckCircle2, Clock3, Download, Flame, LockKeyhole, RotateCw, Sparkles, Trophy } from 'lucide-react'
+import { ArrowRight, Award, BookOpen, CalendarClock, CheckCircle2, Clock3, Compass, Download, Flame, LockKeyhole, RotateCw, Sparkles, Trophy } from 'lucide-react'
 
 import DashboardLayout from '../components/DashboardLayout.jsx'
 import LearningPath from '../components/LearningPath.jsx'
@@ -184,7 +184,7 @@ export default function StudentDashboard() {
       <div className="student-dashboard space-y-6" data-role="student">
         <header className="student-dashboard-heading flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="student-dashboard-eyebrow text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">Learning overview</p>
+            <p className="student-dashboard-eyebrow text-xs font-semibold uppercase tracking-[0.16em] text-accent-teal">Learning overview</p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">Your learning</h1>
             <p className="mt-1.5 text-sm text-slate-600">A clear view of your courses, progress, and what to do next.</p>
             <p className="mt-1 text-xs text-slate-500">Last recorded learning activity: {formatLastActivity(data?.last_activity_at)}</p>
@@ -234,13 +234,13 @@ export default function StudentDashboard() {
         )}
 
         {!loading && !error && !course && (
-          <section className="dg-card relative overflow-hidden rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6 sm:p-8">
+          <section className="dg-card relative overflow-hidden rounded-3xl border border-accent-teal-border bg-linear-to-br from-blue-50 via-white to-accent-teal-soft p-6 sm:p-8">
             <div className="flex max-w-xl flex-col items-start gap-4">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-blue-700 shadow-sm">
-                <Sparkles size={22} aria-hidden="true" />
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-accent-teal shadow-sm">
+                <Compass size={22} aria-hidden="true" />
               </span>
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Your next chapter</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-accent-teal">Your next chapter</p>
                 <h2 className="text-lg font-bold text-slate-900">No learning path yet</h2>
                 <p className="mt-1 text-sm text-slate-600">Choose a course to turn your curiosity into progress. Your learning journey starts with one small step.</p>
               </div>
@@ -282,7 +282,7 @@ export default function StudentDashboard() {
                 <button
                   type="button"
                   onClick={resumeLearning}
-                  className="dg-resume-button mt-5 inline-flex items-center gap-2 rounded-lg bg-accent-violet px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-accent-violet-hover lms-focus-ring"
+                  className="dg-resume-button mt-5 inline-flex items-center gap-2 rounded-lg bg-accent-teal px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-accent-teal-hover lms-focus-ring"
                 >
                   {course.current_lesson_id ? 'Resume learning' : 'View course'}
                   <ArrowRight size={16} aria-hidden="true" />
@@ -529,7 +529,7 @@ export default function StudentDashboard() {
                         })}
                       </ul>
                     ) : (
-                      <p className="mt-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/60 px-3 py-2 text-sm text-slate-600" role="status">
+                      <p className="mt-3 rounded-xl border border-dashed border-accent-teal-border bg-accent-teal-soft/60 px-3 py-2 text-sm text-slate-600" role="status">
                         Your first achievement is waiting in your next learning milestone.
                       </p>
                     )}
