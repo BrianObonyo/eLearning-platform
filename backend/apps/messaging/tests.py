@@ -1,8 +1,10 @@
+from datetime import timedelta
 from tempfile import TemporaryDirectory
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.testing import World
@@ -219,6 +221,71 @@ class MessagingApiTests(TestCase):
             ).status_code,
             404,
         )
+
+    def test_typing_status_is_private_expires_and_can_be_cleared(self):
+        conversation = self.create_conversation(
+            self.world.student_1,
+            self.world.instructor_a,
+        )
+        self.authenticate(self.world.student_1)
+        started = self.client.post(
+            f"/api/messages/conversations/{conversation.pk}/typing/",
+            {"typing": True},
+            format="json",
+        )
+        self.assertEqual(started.status_code, 200, started.data)
+        self.client.post("/api/messages/presence/")
+
+        self.authenticate(self.world.instructor_a)
+        typing = self.client.get(
+            f"/api/messages/conversations/{conversation.pk}/typing/"
+        )
+        self.assertEqual(typing.data, {"typing": True})
+
+        self.authenticate(self.world.student_2)
+        self.assertEqual(
+            self.client.get(
+                f"/api/messages/conversations/{conversation.pk}/typing/"
+            ).status_code,
+            404,
+        )
+
+        self.authenticate(self.world.student_1)
+        stopped = self.client.post(
+            f"/api/messages/conversations/{conversation.pk}/typing/",
+            {"typing": False},
+            format="json",
+        )
+        self.assertEqual(stopped.data, {"typing": False})
+
+        self.authenticate(self.world.instructor_a)
+        self.assertEqual(
+            self.client.get(
+                f"/api/messages/conversations/{conversation.pk}/typing/"
+            ).data,
+            {"typing": False},
+        )
+
+    def test_stale_typing_status_expires(self):
+        conversation = self.create_conversation(
+            self.world.student_1,
+            self.world.instructor_a,
+        )
+        self.authenticate(self.world.student_1)
+        self.client.post(
+            f"/api/messages/conversations/{conversation.pk}/typing/",
+            {"typing": True},
+            format="json",
+        )
+        presence = self.world.student_1.messaging_presence
+        presence.typing_updated_at -= timedelta(seconds=7)
+        presence.save(update_fields=("typing_updated_at",))
+
+        self.authenticate(self.world.instructor_a)
+        response = self.client.get(
+            f"/api/messages/conversations/{conversation.pk}/typing/"
+        )
+        self.assertEqual(response.data, {"typing": False})
 
     def test_recipient_search_does_not_expose_email_addresses(self):
         self.authenticate(self.world.student_1)

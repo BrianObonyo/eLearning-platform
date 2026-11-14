@@ -7,6 +7,10 @@ import ProfilePhoto from '../components/ProfilePhoto.jsx'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 
+const CONVERSATION_POLL_INTERVAL_MS = 5000
+const MESSAGE_POLL_INTERVAL_MS = 1500
+const TYPING_POLL_INTERVAL_MS = 1500
+
 function initials(name = '') {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?'
 }
@@ -31,6 +35,16 @@ function safeLink(value) {
   }
 }
 
+function mergeMessages(current, incoming) {
+  const combined = new Map(current.map((message) => [message.id, message]))
+  incoming.forEach((message) => {
+    combined.set(message.id, { ...combined.get(message.id), ...message })
+  })
+  return [...combined.values()].sort((left, right) => (
+    new Date(left.created_at) - new Date(right.created_at) || left.id - right.id
+  ))
+}
+
 export default function Messages() {
   const { auth } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -39,12 +53,11 @@ export default function Messages() {
   const [selectedId, setSelectedId] = useState(null)
   const [selectedLabel, setSelectedLabel] = useState('')
   const [messages, setMessages] = useState([])
+  const [typingStatus, setTypingStatus] = useState({ conversationId: null, typing: false })
   const [hasMore, setHasMore] = useState(false)
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
-  const [messageText, setMessageText] = useState('')
-  const [resourceUrl, setResourceUrl] = useState('')
-  const [attachment, setAttachment] = useState(null)
+  const [draftsByConversation, setDraftsByConversation] = useState({})
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [presenceError, setPresenceError] = useState('')
@@ -60,14 +73,110 @@ export default function Messages() {
   const [isAdminView, setIsAdminView] = useState(false)
   const [messageReload, setMessageReload] = useState(0)
   const endOfMessagesRef = useRef(null)
+  const messagesScrollRef = useRef(null)
+  const messageInputRef = useRef(null)
   const attachmentInputRef = useRef(null)
   const recipientSearchRef = useRef(null)
+  const selectedIdRef = useRef(selectedId)
+  const draftsByConversationRef = useRef(draftsByConversation)
+  const pendingScrollAdjustmentRef = useRef(null)
+  const isAtBottomRef = useRef(true)
   const handledDeepLinkRef = useRef(null)
+  const typingIdleTimerRef = useRef(null)
+  const typingRefreshTimerRef = useRef(null)
+  const typingActiveRef = useRef(false)
+  const typingConversationRef = useRef(null)
+
+  const activeDraft = selectedId ? draftsByConversation[selectedId] : null
+  const messageText = activeDraft?.messageText || ''
+  const resourceUrl = activeDraft?.resourceUrl || ''
+  const attachment = activeDraft?.attachment || null
+
+  function selectConversationId(conversationId) {
+    selectedIdRef.current = conversationId
+    setSelectedId(conversationId)
+  }
 
   function clearMessages() {
     setMessages([])
+    pendingScrollAdjustmentRef.current = null
+    isAtBottomRef.current = true
   }
+
+  function updateDraft(field, value, conversationId = selectedId) {
+    if (!conversationId) return
+    const currentDrafts = draftsByConversationRef.current
+    const nextDrafts = {
+      ...currentDrafts,
+      [conversationId]: {
+        ...currentDrafts[conversationId],
+        [field]: value,
+      },
+    }
+    draftsByConversationRef.current = nextDrafts
+    setDraftsByConversation(nextDrafts)
+  }
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId
+  }, [selectedId])
   const isAdmin = auth?.role === 'admin'
+  const otherTyping = !isAdminView
+    && typingStatus.conversationId === selectedId
+    && typingStatus.typing
+
+  function sendTypingStatus(conversationId, typing) {
+    api.post(`/messages/conversations/${conversationId}/typing/`, { typing }).catch((requestError) => {
+      if (selectedId === conversationId) {
+        setPresenceError(requestError.message || 'Typing status could not be updated.')
+      }
+    })
+  }
+
+  function stopTyping(conversationId) {
+    window.clearTimeout(typingIdleTimerRef.current)
+    window.clearTimeout(typingRefreshTimerRef.current)
+    if (!typingActiveRef.current || typingConversationRef.current !== conversationId) return
+    typingActiveRef.current = false
+    typingConversationRef.current = null
+    sendTypingStatus(conversationId, false)
+  }
+
+  function refreshTypingStatus(conversationId) {
+    if (!typingActiveRef.current || typingConversationRef.current !== conversationId) return
+    sendTypingStatus(conversationId, true)
+    typingRefreshTimerRef.current = window.setTimeout(() => refreshTypingStatus(conversationId), 3000)
+  }
+
+  function updateMessageText(value) {
+    updateDraft('messageText', value)
+    if (!canSend || !selectedId) return
+    if (!value.trim()) {
+      stopTyping(selectedId)
+      return
+    }
+
+    if (!typingActiveRef.current || typingConversationRef.current !== selectedId) {
+      typingActiveRef.current = true
+      typingConversationRef.current = selectedId
+      sendTypingStatus(selectedId, true)
+      typingRefreshTimerRef.current = window.setTimeout(() => refreshTypingStatus(selectedId), 3000)
+    }
+
+    window.clearTimeout(typingIdleTimerRef.current)
+    typingIdleTimerRef.current = window.setTimeout(() => stopTyping(selectedId), 2500)
+  }
+
+  useEffect(() => () => {
+    window.clearTimeout(typingIdleTimerRef.current)
+    window.clearTimeout(typingRefreshTimerRef.current)
+    const conversationId = typingConversationRef.current
+    if (typingActiveRef.current && conversationId) {
+      typingActiveRef.current = false
+      typingConversationRef.current = null
+      api.post(`/messages/conversations/${conversationId}/typing/`, { typing: false }).catch(() => {})
+    }
+  }, [selectedId, isAdminView])
 
   useEffect(() => {
     let cancelled = false
@@ -88,7 +197,7 @@ export default function Messages() {
             const requestedConversation = items.find((item) => item.id === requestedId)
             if (requestedConversation) {
               handledDeepLinkRef.current = requestedConversationId
-              setSelectedId(requestedId)
+              selectConversationId(requestedId)
               setSelectedLabel(requestedConversation.participant?.name || 'Conversation')
               setIsAdminView(false)
               setSelectedReportId(null)
@@ -101,7 +210,7 @@ export default function Messages() {
       }
     }
     loadConversations()
-    const interval = window.setInterval(loadConversations, 10000)
+    const interval = window.setInterval(loadConversations, CONVERSATION_POLL_INTERVAL_MS)
     return () => {
       cancelled = true
       window.clearInterval(interval)
@@ -118,13 +227,7 @@ export default function Messages() {
         if (cancelled) return
         const incoming = data.results || []
         setMessages((current) => {
-          const combined = new Map(current.map((message) => [message.id, message]))
-          incoming.forEach((message) => {
-            combined.set(message.id, { ...combined.get(message.id), ...message })
-          })
-          const merged = [...combined.values()].sort((left, right) => (
-            new Date(left.created_at) - new Date(right.created_at) || left.id - right.id
-          ))
+          const merged = mergeMessages(current, incoming)
           const unchanged = current.length === merged.length
             && current.every((message, index) => (
               message.id === merged[index].id && message.read === merged[index].read
@@ -143,7 +246,7 @@ export default function Messages() {
       }
     }
     loadMessages()
-    const interval = window.setInterval(loadMessages, 5000)
+    const interval = window.setInterval(loadMessages, MESSAGE_POLL_INTERVAL_MS)
     return () => {
       cancelled = true
       window.clearInterval(interval)
@@ -169,6 +272,28 @@ export default function Messages() {
     }
     updatePresence()
     const interval = window.setInterval(updatePresence, 30000)
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
+  }, [selectedId, isAdminView])
+
+  useEffect(() => {
+    if (!selectedId || isAdminView) return undefined
+    let cancelled = false
+    async function updateTypingStatus() {
+      try {
+        const data = await api.get(`/messages/conversations/${selectedId}/typing/`)
+        if (!cancelled) setTypingStatus({ conversationId: selectedId, typing: Boolean(data.typing) })
+      } catch (requestError) {
+        if (!cancelled) {
+          setTypingStatus({ conversationId: selectedId, typing: false })
+          setPresenceError(requestError.message || 'Typing status could not be loaded.')
+        }
+      }
+    }
+    updateTypingStatus()
+    const interval = window.setInterval(updateTypingStatus, TYPING_POLL_INTERVAL_MS)
     return () => {
       cancelled = true
       window.clearInterval(interval)
@@ -216,7 +341,24 @@ export default function Messages() {
   }, [isAdmin])
 
   useEffect(() => {
-    endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    const container = messagesScrollRef.current
+    if (!container) return
+    const pendingAdjustment = pendingScrollAdjustmentRef.current
+    if (pendingAdjustment) {
+      container.scrollTop = (
+        pendingAdjustment.scrollTop
+        + container.scrollHeight
+        - pendingAdjustment.scrollHeight
+      )
+      pendingScrollAdjustmentRef.current = null
+      isAtBottomRef.current = (
+        container.scrollHeight - container.scrollTop - container.clientHeight < 80
+      )
+      return
+    }
+    if (isAtBottomRef.current) {
+      endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
   }, [messages])
 
   const selectedConversation = useMemo(
@@ -230,7 +372,8 @@ export default function Messages() {
     try {
       const conversation = await api.post('/messages/conversations/', { recipient: recipient.id })
       setConversations((items) => [conversation, ...items.filter((item) => item.id !== conversation.id)])
-      setSelectedId(conversation.id)
+      handledDeepLinkRef.current = String(conversation.id)
+      selectConversationId(conversation.id)
       setSelectedLabel(recipient.name)
       setSearchParams({ conversation: String(conversation.id) }, { replace: true })
       setIsAdminView(false)
@@ -247,22 +390,39 @@ export default function Messages() {
   }
 
   function openConversation(conversation) {
-    setSelectedId(conversation.id)
+    if (selectedId === conversation.id && !isAdminView) return
+    handledDeepLinkRef.current = String(conversation.id)
+    if (attachmentInputRef.current) attachmentInputRef.current.value = ''
+    selectConversationId(conversation.id)
     setSelectedLabel(conversation.participant?.name || 'Conversation')
     setSearchParams({ conversation: String(conversation.id) }, { replace: true })
     setIsAdminView(false)
     setSelectedReportId(null)
     clearMessages()
     setError('')
+    setMessageReload((value) => value + 1)
+  }
+
+  function closeConversation() {
+    if (selectedId) stopTyping(selectedId)
+    if (attachmentInputRef.current) attachmentInputRef.current.value = ''
+    selectConversationId(null)
+    setSelectedLabel('')
+    setIsAdminView(false)
+    setSelectedReportId(null)
+    clearMessages()
+    setSearchParams({}, { replace: true })
   }
 
   async function openReport(report) {
-    setSelectedId(report.conversation_id)
+    if (attachmentInputRef.current) attachmentInputRef.current.value = ''
+    selectConversationId(report.conversation_id)
     setSelectedLabel(`Reported conversation · ${report.participant_names.join(' and ')}`)
     setIsAdminView(true)
     setSelectedReportId(report.id)
     clearMessages()
     setError('')
+    setMessageReload((value) => value + 1)
     if (report.status === 'open') {
       try {
         const updated = await api.patch(`/messages/reports/${report.id}/`, { status: 'in_review' })
@@ -275,21 +435,23 @@ export default function Messages() {
 
   async function loadOlderMessages() {
     if (!messages.length || loadingOlder) return
+    const conversationId = selectedId
+    const scrollContainer = messagesScrollRef.current
+    const previousScroll = scrollContainer
+      ? { scrollTop: scrollContainer.scrollTop, scrollHeight: scrollContainer.scrollHeight }
+      : null
     setLoadingOlder(true)
     setError('')
     try {
-      const data = await api.get(`/messages/conversations/${selectedId}/?before=${messages[0].id}`)
-      setMessages((items) => {
-        const combined = new Map(items.map((message) => [message.id, message]))
-        for (const message of data.results || []) combined.set(message.id, message)
-        const merged = [...combined.values()].sort((left, right) => (
-          new Date(left.created_at) - new Date(right.created_at) || left.id - right.id
-        ))
-        return merged
-      })
+      const data = await api.get(`/messages/conversations/${conversationId}/?before=${messages[0].id}`)
+      if (selectedIdRef.current !== conversationId) return
+      if (previousScroll) pendingScrollAdjustmentRef.current = previousScroll
+      setMessages((items) => mergeMessages(items, data.results || []))
       setHasMore(Boolean(data.has_more))
     } catch (requestError) {
-      setError(requestError.message || 'Older messages could not be loaded.')
+      if (selectedIdRef.current === conversationId) {
+        setError(requestError.message || 'Older messages could not be loaded.')
+      }
     } finally {
       setLoadingOlder(false)
     }
@@ -298,6 +460,8 @@ export default function Messages() {
   async function sendMessage(event) {
     event.preventDefault()
     if (!selectedId || sending) return
+    const conversationId = selectedId
+    const sentDraft = { messageText, resourceUrl, attachment }
     const body = messageText.trim()
     const link = resourceUrl.trim()
     if (!body && !link && !attachment) return
@@ -308,14 +472,40 @@ export default function Messages() {
     setSending(true)
     setError('')
     try {
-      await api.upload(`/messages/conversations/${selectedId}/`, formData)
-      setMessageText('')
-      setResourceUrl('')
-      setAttachment(null)
-      if (attachmentInputRef.current) attachmentInputRef.current.value = ''
-      setMessageReload((value) => value + 1)
+      const sentMessage = await api.upload(`/messages/conversations/${conversationId}/`, formData)
+      setConversations((items) => items.map((item) => (
+        item.id === conversationId
+          ? {
+            ...item,
+            latest_message: sentMessage,
+            unread_count: 0,
+            updated_at: sentMessage.created_at,
+          }
+          : item
+      )))
+      if (selectedIdRef.current === conversationId) {
+        setMessages((current) => mergeMessages(current, [sentMessage]))
+      }
+      const currentDraft = draftsByConversationRef.current[conversationId]
+      const draftIsUnchanged = (
+        (currentDraft?.messageText || '') === sentDraft.messageText
+        && (currentDraft?.resourceUrl || '') === sentDraft.resourceUrl
+        && (currentDraft?.attachment || null) === sentDraft.attachment
+      )
+      if (draftIsUnchanged) {
+        stopTyping(conversationId)
+        const nextDrafts = { ...draftsByConversationRef.current }
+        delete nextDrafts[conversationId]
+        draftsByConversationRef.current = nextDrafts
+        setDraftsByConversation(nextDrafts)
+        if (selectedIdRef.current === conversationId && attachmentInputRef.current) {
+          attachmentInputRef.current.value = ''
+        }
+      }
     } catch (requestError) {
-      setError(requestError.message || 'Your message could not be sent.')
+      if (selectedIdRef.current === conversationId) {
+        setError(requestError.message || 'Your message could not be sent.')
+      }
     } finally {
       setSending(false)
     }
@@ -345,8 +535,8 @@ export default function Messages() {
       await api.patch(`/messages/reports/${selectedReportId}/`, { status: 'resolved' })
       setReports((items) => items.filter((item) => item.id !== selectedReportId))
       setSelectedReportId(null)
-      setSelectedId(null)
-      setMessages([])
+      selectConversationId(null)
+      clearMessages()
       setSelectedLabel('')
     } catch (requestError) {
       setError(requestError.message || 'The report could not be resolved.')
@@ -362,6 +552,14 @@ export default function Messages() {
 
   function focusRecipientSearch() {
     recipientSearchRef.current?.focus()
+  }
+
+  function chooseMessageStarter(starter) {
+    updateMessageText(starter)
+    window.requestAnimationFrame(() => {
+      messageInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      messageInputRef.current?.focus({ preventScroll: true })
+    })
   }
 
   return (
@@ -482,13 +680,13 @@ export default function Messages() {
             ) : (
               <>
                 <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3 sm:px-6">
-                  <button type="button" onClick={() => { setSelectedId(null); setIsAdminView(false); setSearchParams({}, { replace: true }) }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Back to conversations"><X size={18} /></button>
+                  <button type="button" onClick={closeConversation} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Close conversation" title="Close conversation"><X size={18} /></button>
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-xs font-bold text-blue-800">
                     <ProfilePhoto photoPath={selectedConversation?.participant?.profile_photo_url} alt={selectedConversation?.participant?.name || selectedLabel} className="h-10 w-10 rounded-full object-cover" fallback={initials(selectedConversation?.participant?.name || selectedLabel)} fallbackClassName="grid h-10 w-10 place-items-center rounded-full" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-sm font-bold text-slate-900">{selectedLabel || selectedConversation?.participant?.name || 'Conversation'}</h2>
-                    <p className="text-xs text-slate-500">{isAdminView ? 'Moderator review · access is logged' : presenceLabel(selectedConversation?.participant)}</p>
+                    <p className="text-xs text-slate-500" aria-live="polite">{isAdminView ? 'Moderator review · access is logged' : otherTyping ? 'Typing…' : presenceLabel(selectedConversation?.participant)}</p>
                   </div>
                   {canSend && <button type="button" onClick={() => setShowReportForm((value) => !value)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900"><ShieldAlert size={14} /> <span className="hidden sm:inline">Report</span></button>}
                   {isAdminView && selectedReportId && <button type="button" onClick={resolveReport} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Resolve report</button>}
@@ -504,7 +702,16 @@ export default function Messages() {
                   </form>
                 )}
 
-                <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-3 py-4 sm:px-6">
+                <div
+                  ref={messagesScrollRef}
+                  onScroll={(event) => {
+                    const element = event.currentTarget
+                    isAtBottomRef.current = (
+                      element.scrollHeight - element.scrollTop - element.clientHeight < 80
+                    )
+                  }}
+                  className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-3 py-4 sm:px-6"
+                >
                   {hasMore && <div className="text-center"><button type="button" disabled={loadingOlder} onClick={loadOlderMessages} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60">{loadingOlder ? 'Loading…' : 'Load older messages'}</button></div>}
                   {loadingMessages && messages.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Loading conversation…</p>}
                   {!loadingMessages && messages.length === 0 && (
@@ -520,7 +727,7 @@ export default function Messages() {
                       {canSend && (
                         <div className="mt-5 flex flex-wrap justify-center gap-2">
                           {messageStarters.map((starter) => (
-                            <button key={starter} type="button" onClick={() => setMessageText(starter)} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                            <button key={starter} type="button" onClick={() => chooseMessageStarter(starter)} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
                               {starter}
                             </button>
                           ))}
@@ -563,18 +770,18 @@ export default function Messages() {
                 {canSend && (
                   <form onSubmit={sendMessage} className="border-t border-slate-200 bg-white p-3 sm:p-4">
                     <label htmlFor="message-content" className="sr-only">Message</label>
-                    <textarea id="message-content" value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength={5000} rows={2} placeholder="Write a message…" className="max-h-40 min-h-14 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                    <textarea ref={messageInputRef} id="message-content" value={messageText} onChange={(event) => updateMessageText(event.target.value)} maxLength={5000} rows={2} placeholder="Write a message…" className="max-h-40 min-h-14 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
                     <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                       <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 hover:border-blue-400 hover:bg-blue-50">
                         <FileText size={15} className="shrink-0" />
                         <span className="truncate">{attachment?.name || 'Attach PDF (max 10 MB)'}</span>
-                        <input ref={attachmentInputRef} type="file" accept=".pdf,application/pdf" onChange={(event) => setAttachment(event.target.files?.[0] || null)} className="sr-only" />
+                        <input ref={attachmentInputRef} type="file" accept=".pdf,application/pdf" onChange={(event) => updateDraft('attachment', event.target.files?.[0] || null)} className="sr-only" />
                       </label>
-                      {attachment && <button type="button" onClick={() => setAttachment(null)} className="text-xs font-semibold text-rose-700 hover:underline">Remove PDF</button>}
+                      {attachment && <button type="button" onClick={() => { updateDraft('attachment', null); if (attachmentInputRef.current) attachmentInputRef.current.value = '' }} className="text-xs font-semibold text-rose-700 hover:underline">Remove PDF</button>}
                       <div className="flex min-w-0 gap-2 sm:col-span-2">
                         <div className="relative min-w-0 flex-1">
                           <Link2 size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                          <input type="url" inputMode="url" value={resourceUrl} onChange={(event) => setResourceUrl(event.target.value)} placeholder="Optional HTTPS video or resource link" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                          <input type="url" inputMode="url" value={resourceUrl} onChange={(event) => updateDraft('resourceUrl', event.target.value)} placeholder="Optional HTTPS video or resource link" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
                         </div>
                         <button type="submit" disabled={sending || (!messageText.trim() && !resourceUrl.trim() && !attachment)} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">{sending ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={15} />}<span className="hidden sm:inline">Send</span></button>
                       </div>

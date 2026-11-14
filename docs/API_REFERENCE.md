@@ -609,6 +609,12 @@ a heartbeat.
 Returns online status and, when offline, the last-active time. Other users'
 conversation IDs return `404`.
 
+### `GET|POST /api/messages/conversations/{id}/typing/` 🔒 — Participant
+`POST {"typing": true}` while composing, and `{"typing": false}` when done.
+`GET` returns `{"typing": true|false}` for the other participant. Typing status
+expires after six seconds without an update, so a closed tab cannot leave it
+stuck on. Only conversation participants can read or update this status.
+
 ### `GET /api/messages/conversations/{id}/participants/{user_id}/profile-photo/` 🔒 — Participant
 Returns a participant's profile image with private, no-store caching. The
 requested user must belong to the conversation, and the caller must also be a

@@ -9,9 +9,42 @@ Per the brief (section 4): this must be enforced server-side, not just
 hidden in the UI — every view that serves module/lesson content should
 call is_module_unlocked() before returning anything.
 """
+from django.db.models import Count
+
 from apps.courses.models import Activity, Module
 
 from .models import ActivityCompletion
+
+
+def module_completion_states(student, modules):
+    """Return completion state for each module using two aggregate queries."""
+    module_ids = [module.pk for module in modules]
+    if not module_ids:
+        return {}
+
+    required_counts = dict(
+        Activity.objects.filter(
+            lesson__module_id__in=module_ids, is_required=True
+        )
+        .values("lesson__module_id")
+        .annotate(count=Count("pk"))
+        .values_list("lesson__module_id", "count")
+    )
+    completed_counts = dict(
+        ActivityCompletion.objects.filter(
+            student=student,
+            activity__lesson__module_id__in=module_ids,
+            activity__is_required=True,
+        )
+        .values("activity__lesson__module_id")
+        .annotate(count=Count("activity_id", distinct=True))
+        .values_list("activity__lesson__module_id", "count")
+    )
+    return {
+        module_id: required_counts.get(module_id, 0)
+        == completed_counts.get(module_id, 0)
+        for module_id in module_ids
+    }
 
 
 def required_activities_for_module(module: Module):

@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -265,6 +266,10 @@ class ConversationReportListSerializer(serializers.Serializer):
 class PresenceStatusSerializer(serializers.Serializer):
     online = serializers.BooleanField()
     last_active_at = serializers.DateTimeField(allow_null=True)
+
+
+class TypingStatusSerializer(serializers.Serializer):
+    typing = serializers.BooleanField()
 
 
 class ConversationReportStatusSerializer(serializers.Serializer):

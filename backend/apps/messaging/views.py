@@ -40,6 +40,7 @@ from .serializers import (
     PresenceStatusSerializer,
     RecipientSerializer,
     RecipientSearchResponseSerializer,
+    TypingStatusSerializer,
 )
 
 User = get_user_model()
@@ -78,7 +79,7 @@ def _visible_conversation_or_404(request, conversation_id, *, allow_report_acces
 class PresenceHeartbeatView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "messaging_presence"
+    throttle_scope = "messaging_presence_heartbeat"
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request):
@@ -115,7 +116,7 @@ class RecipientSearchView(APIView):
 class ConversationListCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "messaging_send"
+    throttle_scope = "messaging_conversations"
 
     @extend_schema(responses=ConversationListResponseSerializer)
     def get(self, request):
@@ -192,8 +193,16 @@ class ConversationListCreateView(APIView):
 class ConversationMessagesView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "messaging_send"
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_throttles(self):
+        throttle = ScopedRateThrottle()
+        throttle.scope = (
+            "messaging_send"
+            if self.request.method == "POST"
+            else "messaging_messages_read"
+        )
+        return [throttle]
 
     @extend_schema(responses=MessagePageSerializer)
     def get(self, request, conversation_id):
@@ -359,7 +368,7 @@ class ConversationReportQueueView(APIView):
 class PresenceView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "messaging_presence"
+    throttle_scope = "messaging_presence_read"
 
     @extend_schema(responses=PresenceStatusSerializer)
     def get(self, request, conversation_id):
@@ -384,6 +393,74 @@ class PresenceView(APIView):
                 ),
             }
         )
+
+
+class ConversationTypingView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_throttles(self):
+        scope = (
+            "messaging_typing_write"
+            if self.request.method == "POST"
+            else "messaging_typing_read"
+        )
+        throttle = ScopedRateThrottle()
+        throttle.scope = scope
+        return [throttle]
+
+    def _conversation(self, request, conversation_id):
+        conversation = _visible_conversation_or_404(
+            request,
+            conversation_id,
+            allow_report_access=False,
+        )
+        if not conversation.contains_user(request.user):
+            raise NotFound()
+        return conversation
+
+    @extend_schema(responses=TypingStatusSerializer)
+    def get(self, request, conversation_id):
+        conversation = self._conversation(request, conversation_id)
+        participant = conversation.other_participant(request.user)
+        presence = Presence.objects.filter(user=participant).only(
+            "typing_conversation_id", "typing_updated_at"
+        ).first()
+        typing = bool(
+            presence
+            and presence.typing_conversation_id == conversation.pk
+            and presence.typing_updated_at
+            and timezone.now() - presence.typing_updated_at <= timedelta(seconds=6)
+        )
+        return Response({"typing": typing})
+
+    @extend_schema(
+        request=TypingStatusSerializer,
+        responses=TypingStatusSerializer,
+    )
+    def post(self, request, conversation_id):
+        conversation = self._conversation(request, conversation_id)
+        serializer = TypingStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        now = timezone.now()
+        if serializer.validated_data["typing"]:
+            Presence.objects.update_or_create(
+                user=request.user,
+                defaults={
+                    "last_active_at": now,
+                    "typing_conversation": conversation,
+                    "typing_updated_at": now,
+                },
+            )
+        else:
+            Presence.objects.filter(
+                user=request.user,
+                typing_conversation=conversation,
+            ).update(
+                last_active_at=now,
+                typing_conversation=None,
+                typing_updated_at=None,
+            )
+        return Response({"typing": serializer.validated_data["typing"]})
 
 
 class ParticipantProfilePhotoView(APIView):

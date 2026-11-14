@@ -55,6 +55,14 @@ class Presence(models.Model):
         related_name="messaging_presence",
     )
     last_active_at = models.DateTimeField()
+    typing_conversation = models.ForeignKey(
+        Conversation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="typing_participants",
+    )
+    typing_updated_at = models.DateTimeField(null=True, blank=True)
 
 
 class Message(models.Model):
