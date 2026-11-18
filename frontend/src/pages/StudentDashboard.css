@@ -1,0 +1,146 @@
+.dashboard-shell[data-role='student'] .student-learning-hero {
+  border: 1px solid #24477d;
+  border-radius: 1.75rem;
+  background: linear-gradient(118deg, #0b1d3b 0%, #123b7a 68%, #2447d8 100%);
+  box-shadow: 0 18px 36px -26px rgb(9 29 66 / 60%);
+}
+
+.dashboard-shell[data-role='student'] .student-learning-hero::before {
+  display: none;
+}
+
+.dashboard-shell[data-role='student'] .student-learning-hero::after {
+  inset-inline: 1.6rem;
+  border-radius: 4px 4px 0 0;
+  background: #8fb1ff;
+}
+
+.dashboard-shell[data-role='student'] .student-hero-summary {
+  border-radius: 1rem;
+  background: rgb(5 18 42 / 38%);
+  backdrop-filter: none;
+}
+
+.dashboard-shell[data-role='student'] .student-welcome-label {
+  border-color: rgb(173 197 255 / 45%);
+  border-radius: 999px;
+  background: rgb(36 71 216 / 25%);
+  color: #dbeafe;
+}
+
+.dashboard-shell[data-role='student'] .student-welcome-label svg {
+  color: #b9d1ff;
+}
+
+.dashboard-shell[data-role='student'] .student-greeting-name {
+  font-family: inherit;
+  font-style: normal;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-shell[data-role='student'] .student-course-label {
+  color: #cbd9f2;
+}
+
+.dashboard-shell[data-role='student'] .student-current-module {
+  color: #eaf1ff;
+}
+
+.dashboard-shell[data-role='student'] .student-current-module .font-semibold {
+  color: #fff;
+}
+
+.dashboard-shell[data-role='student'] .student-current-module-dot {
+  background: #93b4ff;
+  box-shadow: 0 0 0 4px rgb(143 177 255 / 16%);
+}
+
+.dashboard-shell[data-role='student'] .student-course-complete {
+  color: #dbeafe;
+}
+
+.dashboard-shell[data-role='student'] .student-learning-hero .dg-resume-button {
+  border: 1px solid #fff;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #102a56;
+  box-shadow: none;
+}
+
+.dashboard-shell[data-role='student'] .student-learning-hero .dg-resume-button:hover {
+  transform: translateY(-1px);
+  background: #eaf0ff;
+  color: #102a56;
+}
+
+.dashboard-shell[data-role='student'] .student-progress-ring-value {
+  stroke: #8fb1ff;
+  filter: drop-shadow(0 0 5px rgb(143 177 255 / 55%));
+}
+
+.dashboard-shell[data-role='student'] .student-course-progress-title {
+  color: #fff;
+}
+
+.dashboard-shell[data-role='student'] .student-course-progress-detail {
+  color: #dbeafe;
+}
+
+.dashboard-shell[data-role='student'] .student-course-progress-track,
+.dashboard-shell[data-role='student'] .student-course-progress-fill {
+  border-radius: 999px;
+}
+
+.dashboard-shell[data-role='student'] .student-course-progress-track {
+  background: rgb(255 255 255 / 22%);
+}
+
+.dashboard-shell[data-role='student'] .student-course-progress-fill {
+  background: #fff;
+}
+
+.dashboard-shell[data-role='student'] .student-next-reward {
+  border-color: rgb(255 255 255 / 22%);
+}
+
+.dashboard-shell[data-role='student'] .student-next-reward .text-blue-100 {
+  color: #dbeafe;
+}
+
+.dashboard-shell[data-role='student'] .student-next-reward-progress-track {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 22%);
+}
+
+.dashboard-shell[data-role='student'] .student-next-reward-progress-fill {
+  border-radius: 999px;
+  background: #8fb1ff;
+  box-shadow: none;
+}
+
+:root[data-theme='dark'] .dashboard-shell[data-role='student'] .student-learning-hero {
+  border-color: #284a7c;
+  background: linear-gradient(118deg, #071329 0%, #0e2e62 68%, #173caa 100%);
+}
+
+:root[data-theme='dark'] .dashboard-shell[data-role='student'] .student-welcome-label {
+  border-color: rgb(173 197 255 / 45%);
+  background: rgb(36 71 216 / 25%);
+  color: #dbeafe;
+}
+
+:root[data-theme='dark'] .dashboard-shell[data-role='student'] .student-learning-hero .dg-resume-button {
+  background: #fff;
+  color: #102a56;
+}
+
+:root[data-theme='dark'] .dashboard-shell[data-role='student'] .student-next-reward [role='progressbar'] .student-next-reward-progress-fill {
+  background: #8fb1ff;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell[data-role='student'] .student-learning-hero .dg-resume-button:hover {
+    transform: none;
+  }
+}

@@ -23,6 +23,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  Sparkles,
   SunMedium,
   Users,
 } from 'lucide-react'
@@ -33,6 +34,7 @@ import { api } from '../lib/api.js'
 import { Link } from 'react-router-dom'
 import ProfilePhoto from './ProfilePhoto.jsx'
 import { useToast } from '../hooks/useToast.js'
+import FloatingStudyChat from './FloatingStudyChat.jsx'
 
 const roleLabels = {
   student: 'Student',
@@ -53,6 +55,7 @@ const sharedNavItems = {
     { to: '/dashboard/student', label: 'Dashboard', icon: LayoutDashboard, end: true, group: 'Overview' },
     { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Messaging' },
     { to: '/dashboard/student/courses', label: 'My courses', icon: BookOpen, group: 'Learning' },
+    { to: '/dashboard/student/assistant', label: 'Study Assistant', icon: Sparkles, group: 'Learning' },
     { to: '/dashboard/student#learning-path', label: 'Learning path', icon: CalendarClock, anchor: 'learning-path', group: 'Learning', mobileVisible: false },
     { to: '/dashboard/student/assignments', label: 'Assignments', icon: ClipboardList, group: 'Learning', mobileVisible: false },
     { to: '/dashboard/student/grades', label: 'Grades', icon: GraduationCap, group: 'Learning' },
@@ -106,6 +109,7 @@ function DashboardLayoutFrame({
   const role = roleProp || auth?.role || 'student'
   const { pathname, hash } = useLocation()
   const isNotificationsPage = pathname === '/dashboard/student/notifications'
+  const showStudyAssistantChat = role === 'student' && pathname !== '/dashboard/student/assistant'
   const activeAnchor = hash.slice(1)
   const navigate = useNavigate()
   const handleLogout = async () => {
@@ -761,6 +765,8 @@ function DashboardLayoutFrame({
           <span>More</span>
         </button>
       </nav>
+
+      {showStudyAssistantChat && <FloatingStudyChat />}
     </div>
     </DashboardShellContext.Provider>
   )

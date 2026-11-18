@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { ArrowRight, Award, BookOpen, Check, Flame, Sparkles, TrendingUp, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Award, Check, Eye, EyeOff, Mail, Pencil, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useAuth } from '../context/useAuth.js'
-import AuthBrand from '../components/AuthBrand.jsx'
-import EmailInput from '../components/EmailInput.jsx'
-import PasswordInput from '../components/PasswordInput.jsx'
 import { useToast } from '../hooks/useToast.js'
 import { api } from '../lib/api.js'
+import Logo from '../components/Logo.jsx'
+import './Login.css'
 
-const learningJourney = [
-  { title: 'Learn', caption: 'Follow a guided path', icon: BookOpen },
-  { title: 'Practice', caption: 'Build skills by doing', icon: Check },
-  { title: 'Progress', caption: 'See how far you have come', icon: TrendingUp },
+const pathSteps = [
+  { label: 'Courses and lessons', hint: 'Learn at your own pace', icon: Check, state: 'done' },
+  { label: 'Assignments and practice', hint: 'Apply what you learned', icon: Pencil, state: 'now' },
+  { label: 'Achievements and certificates', hint: 'Earn proof of progress', icon: Award, state: 'next' },
 ]
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [microsoftEmail, setMicrosoftEmail] = useState('')
@@ -30,6 +30,7 @@ export default function Login() {
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
   const microsoftClientId = import.meta.env.VITE_MICROSOFT_CLIENT_ID?.trim()
   const appleClientId = import.meta.env.VITE_APPLE_CLIENT_ID?.trim()
+  const hasSocialProviders = Boolean(googleClientId || microsoftClientId || appleClientId)
   const appleRedirectUri = import.meta.env.VITE_APPLE_REDIRECT_URI?.trim() || window.location.origin
 
   const finishSignIn = useCallback((session) => {
@@ -206,105 +207,50 @@ export default function Login() {
   }
 
   return (
-    <main className="login-page relative flex min-h-screen items-center justify-center overflow-hidden bg-surface-muted p-4 text-text-primary sm:p-6">
+    <main className="login-redesign-page">
       <Helmet>
         <title>Sign in — Optimum LMS</title>
         <meta name="description" content="Sign in to continue learning, practicing, and earning with Optimum LMS." />
       </Helmet>
 
-      <div className="login-card relative z-10 grid w-full max-w-6xl overflow-hidden rounded-[30px] border border-border bg-surface md:min-h-[680px] md:grid-cols-2">
-        <section className="auth-hero login-story hidden flex-col justify-between p-8 sm:p-10 md:flex lg:p-12" aria-label="Optimum LMS learning experience">
-          <div className="login-orbit-icons" aria-hidden="true">
-            <span className="login-orbit-icon login-orbit-icon--cyan"><Sparkles size={17} /></span>
-            <span className="login-orbit-icon login-orbit-icon--violet"><Award size={17} /></span>
-            <span className="login-orbit-icon login-orbit-icon--warm"><BookOpen size={17} /></span>
-          </div>
-          <div>
-            <AuthBrand compact />
-
-            <div className="mt-8">
-              <span className="auth-badge inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em]">
-                <Sparkles size={13} aria-hidden="true" /> Learning • Practice • Certification
-              </span>
-              <h2 className="mt-5 max-w-md text-4xl font-black leading-[1.08] tracking-tight text-white lg:text-[2.7rem]">
-                Make your next step your <span className="auth-headline-highlight">best one.</span>
-              </h2>
-              <div className="login-handwritten" aria-hidden="true">
-                Better<br />Skills<br />Brighter<br />You<span />
-              </div>
-              <p className="mt-4 max-w-sm text-sm leading-6 text-blue-100">
-                A focused space to learn new skills, put them into practice, and keep your progress moving.
-              </p>
-
-              <div className="auth-learning-journey mt-5" aria-label="Your learning journey">
-                {learningJourney.map(({ title, caption, icon: Icon }, index) => (
-                  <div key={title} className="auth-journey-step" style={{ '--step-index': index }}>
-                    <span className="auth-journey-icon"><Icon size={16} aria-hidden="true" /></span>
-                    <span><strong>{title}</strong><small>{caption}</small></span>
-                    {index < learningJourney.length - 1 && <span className="auth-journey-connector" aria-hidden="true" />}
-                  </div>
-                ))}
-              </div>
-            </div>
+      <div className="login-redesign-card">
+        <section className="login-redesign-hero" aria-label="Optimum LMS learning experience">
+          <div className="login-redesign-brand">
+            <Logo tone="dark" height={38} />
           </div>
 
-          <div className="auth-preview mt-6 rounded-2xl p-4 sm:p-5" aria-label="Sample learner dashboard preview">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                <BookOpen size={15} aria-hidden="true" /> Your learning, in one place
-              </div>
-              <span className="auth-preview-label rounded-full px-2.5 py-1 text-[10px] font-semibold">SAMPLE</span>
-            </div>
+          <div className="login-redesign-hero-copy">
+            <h2>One place to learn, practice, and move forward.</h2>
+            <p>Courses, lessons, assignments, and the progress you earn along the way.</p>
+          </div>
 
-            <div className="mt-3 rounded-xl border border-white/15 bg-white/10 p-3 sm:p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] text-blue-100">CONTINUE LEARNING</p>
-                  <p className="mt-1 text-sm font-semibold text-white">Threat Defense Fundamentals</p>
-                </div>
-                <span className="rounded-lg bg-white/10 p-2 text-blue-100"><BookOpen size={17} aria-hidden="true" /></span>
-              </div>
-              <div className="mt-3 flex items-center justify-between text-[11px]">
-                <span className="text-blue-100">Course progress</span>
-                <span className="font-semibold text-white">80%</span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20" aria-label="Sample course progress: 80 percent">
-                <div className="h-full w-4/5 rounded-full bg-sky-300" />
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <PreviewMetric icon={Flame} value="5 days" label="streak" />
-                <PreviewMetric icon={TrendingUp} value="1,250" label="sample XP" />
-                <PreviewMetric icon={Award} value="3" label="certificates" />
-              </div>
-            </div>
-            <p className="mt-2 text-[10px] text-blue-100">Illustrative sample workspace — your dashboard reflects your own activity.</p>
+          <div className="login-redesign-path" aria-label="Sample learning path">
+            <span className="login-redesign-sample">Sample</span>
+            <h3>Your learning path</h3>
+            <ol className="login-redesign-steps">
+              {pathSteps.map(({ label, hint, icon: Icon, state }) => (
+                <li key={label} className={`login-redesign-${state}`}>
+                  <span className="login-redesign-dot"><Icon size={16} aria-hidden="true" /></span>
+                  <div>{label}<small>{hint}</small></div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        <section className="login-form-panel flex items-center justify-center px-6 py-10 sm:px-10 md:px-12 lg:px-16" aria-labelledby="login-heading">
-          <div className="login-panel-note hidden lg:block" aria-hidden="true">
-            <span>Same journey,</span>
-            <strong>A brighter you.</strong>
-            <i />
-          </div>
-          <div className="login-form-content w-full max-w-md">
-            <div className="mb-9 md:hidden">
-              <AuthBrand compact />
+        <section className="login-redesign-formside" aria-labelledby="login-heading">
+          <div className="login-redesign-content">
+            <div className="login-redesign-mbrand">
+              <Logo tone="light" height={38} />
             </div>
 
-            <div className="mb-8">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Welcome back</p>
-              <h1 id="login-heading" className="mt-2 text-3xl font-black tracking-tight text-text-primary sm:text-[2.1rem]">
-                Sign in to continue
-              </h1>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">
-                Pick up where you left off. We’ll take you to the right workspace.
-              </p>
-            </div>
+            <p className="login-redesign-kick">Welcome back</p>
+            <h1 id="login-heading" className="login-redesign-title">Sign in to continue</h1>
+            <p className="login-redesign-sub">Access your courses and learning workspace.</p>
 
             {location.state?.registered && (
-              <div className="mb-5 flex gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950" role="status">
-                <Check size={18} className="mt-0.5 shrink-0 text-blue-700" aria-hidden="true" />
+              <div className="login-redesign-alert login-redesign-info" role="status">
+                <Check size={18} aria-hidden="true" />
                 <span>
                   Registration received. Verify your email, then wait for an administrator to approve your
                   {location.state.accountRole === 'instructor' ? ' instructor' : ' learner'} account before signing in.
@@ -313,43 +259,62 @@ export default function Login() {
             )}
 
             {error && (
-              <div id="login-error" role="alert" aria-live="assertive" className="auth-danger mb-5 flex items-start gap-2.5 rounded-xl px-4 py-3 text-sm">
-                <TriangleAlert size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div id="login-error" role="alert" aria-live="assertive" className="login-redesign-alert login-redesign-err">
+                <TriangleAlert size={17} aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5" aria-busy={loading}>
-              <EmailInput
-                value={email}
-                onChange={clearError(setEmail)}
-                placeholder="you@example.com"
-                autoFocus
-              />
+            <form onSubmit={handleSubmit} className="login-redesign-form" aria-busy={loading}>
+              <div>
+                <label className="login-redesign-label" htmlFor="email">Email</label>
+                <div className="login-redesign-field">
+                  <Mail size={18} aria-hidden="true" />
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={clearError(setEmail)}
+                    aria-describedby={error ? 'login-error' : undefined}
+                    required
+                    autoFocus
+                  />
+                </div>
+              </div>
 
-              <PasswordInput
-                id="password"
-                label="Password"
-                value={password}
-                onChange={clearError(setPassword)}
-                describedBy={error ? 'login-error' : undefined}
-                extra={<Link to="/forgot-password" className="text-xs font-semibold text-primary hover:text-primary-hover">Forgot password?</Link>}
-              />
+              <div>
+                <label className="login-redesign-label" htmlFor="password">
+                  <span>Password</span>
+                  <Link to="/forgot-password">Forgot password?</Link>
+                </label>
+                <div className="login-redesign-field">
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={clearError(setPassword)}
+                    aria-describedby={error ? 'login-error' : undefined}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="login-redesign-eye"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                aria-busy={loading}
-                className="login-submit mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-sm font-bold text-primary-foreground shadow-[0_14px_30px_rgba(37,99,235,0.22)] transition hover:bg-primary-hover active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
-              >
+              <button type="submit" disabled={loading} aria-busy={loading} className="login-redesign-btn">
                 {loading ? (
                   <>
                     <span>Signing you in…</span>
-                    <span className="login-loading-dots" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </span>
+                    <span className="login-redesign-dots" aria-hidden="true"><i /><i /><i /></span>
                   </>
                 ) : (
                   <>Sign in securely <ArrowRight size={17} aria-hidden="true" /></>
@@ -357,110 +322,85 @@ export default function Login() {
               </button>
             </form>
 
-            <div className="login-auth-divider my-6 flex items-center gap-3 text-[11px] font-medium text-text-secondary">
-              <span aria-hidden="true" />
-              <p>or continue with</p>
-              <span aria-hidden="true" />
-            </div>
-            <div className="login-social-buttons" aria-busy={loading}>
-              {googleClientId ? (
-                <div ref={googleButtonRef} className="google-signin-button" aria-label="Continue with Google" />
-              ) : (
-                <button type="button" disabled className="social-provider-button" title="A Google Web Client ID must be configured by the site administrator.">
-                  <GoogleMark /> Google
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={!microsoftClientId || loading}
-                className="social-provider-button"
-                onClick={() => void signInWithMicrosoft()}
-                title={microsoftClientId ? 'Continue with Microsoft' : 'A Microsoft application client ID must be configured by the site administrator.'}
-              >
-                <MicrosoftMark /> Microsoft
-              </button>
-              <button
-                type="button"
-                disabled={!appleClientId || loading}
-                className="social-provider-button"
-                onClick={() => void signInWithApple()}
-                title={appleClientId ? 'Continue with Apple' : 'An Apple Services ID must be configured by the site administrator.'}
-              >
-                <AppleMark /> Apple
-              </button>
-            </div>
+            {hasSocialProviders && (
+              <>
+                <div className="login-redesign-divider">or continue with</div>
+                <div className="login-redesign-social" aria-busy={loading}>
+                  {googleClientId && (
+                    <div ref={googleButtonRef} className="login-redesign-google" aria-label="Continue with Google" />
+                  )}
+                  {microsoftClientId && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      className="login-redesign-sbtn"
+                      onClick={() => void signInWithMicrosoft()}
+                      title="Continue with Microsoft"
+                    >
+                      <MicrosoftMark /> <span>Microsoft</span>
+                    </button>
+                  )}
+                  {appleClientId && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      className="login-redesign-sbtn"
+                      onClick={() => void signInWithApple()}
+                      title="Continue with Apple"
+                    >
+                      <AppleMark /> <span>Apple</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
             {needsMicrosoftEmail && (
-              <form onSubmit={submitMicrosoftEmail} className="mt-4 space-y-3" aria-busy={loading}>
-                <label htmlFor="microsoft-contact-email" className="block text-sm font-medium text-text-primary">
+              <form onSubmit={submitMicrosoftEmail} className="login-redesign-ms" aria-busy={loading}>
+                <label htmlFor="microsoft-contact-email" className="login-redesign-ms-label">
                   Contact email for Microsoft sign-in
                 </label>
-                <input
-                  id="microsoft-contact-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={microsoftEmail}
-                  onChange={(event) => setMicrosoftEmail(event.target.value)}
-                  className="w-full rounded-xl border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-primary outline-none focus:border-primary focus:ring-4 focus:ring-blue-100"
-                />
-                <p className="text-xs text-text-secondary">
-                  We will ask you to verify this address by email before your account can be approved.
-                </p>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
-                >
+                <div className="login-redesign-field">
+                  <input
+                    id="microsoft-contact-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={microsoftEmail}
+                    onChange={(event) => setMicrosoftEmail(event.target.value)}
+                  />
+                </div>
+                <p>We will ask you to verify this address by email before your account can be approved.</p>
+                <button type="submit" disabled={loading} className="login-redesign-btn login-redesign-btn-sm">
                   {loading ? 'Connecting…' : 'Continue with Microsoft'}
                 </button>
               </form>
             )}
-            {(!googleClientId || !microsoftClientId || !appleClientId) && (
-              <p className="mt-2 text-center text-[11px] text-text-secondary">
-                Social sign-in methods are enabled when their OAuth client IDs are configured.
-              </p>
-            )}
 
-            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-xs text-text-secondary">
-              <Link to="/" className="transition hover:text-text-primary">← Back to overview</Link>
-              <Link to="/register" className="font-semibold text-primary transition hover:text-primary-hover">New to Optimum? Create an account</Link>
+            <div className="login-redesign-foot">
+              <Link to="/">← Back to overview</Link>
+              <Link to="/register">New to Optimum? Create an account</Link>
             </div>
-            <Link to="/verify-email" className="mt-5 block text-center text-xs font-medium text-text-secondary transition hover:text-primary">
-              Need a new verification email?
-            </Link>
-            <p className="mt-8 flex items-center justify-center gap-1.5 text-[11px] text-text-secondary">
-              <span className="inline-flex items-center justify-center rounded-full bg-emerald-50 p-1 text-emerald-700">
-                <Check size={11} aria-hidden="true" />
-              </span>
+
+            <div className="login-redesign-verify">
+              <Mail size={16} aria-hidden="true" />
+              <Link to="/verify-email">Need a new verification email?</Link>
+              <ArrowRight size={15} aria-hidden="true" />
+            </div>
+
+            <p className="login-redesign-secure">
+              <ShieldCheck size={14} aria-hidden="true" />
               Your sign-in is protected by secure session cookies.
             </p>
           </div>
         </section>
       </div>
+
+      <footer className="login-redesign-copy">
+        <span>© {new Date().getFullYear()} Optimum LMS</span>
+        <span>One secure sign-in · Your learning workspace</span>
+      </footer>
     </main>
-  )
-}
-
-function PreviewMetric({ icon: Icon, value, label }) {
-  return (
-    <div className="auth-preview-metric rounded-lg px-2.5 py-2">
-      <div className="flex items-center gap-1.5 text-blue-100">
-        <Icon size={12} aria-hidden="true" />
-        <span className="text-[11px] font-bold text-white">{value}</span>
-      </div>
-      <p className="mt-1 text-[10px] text-blue-100">{label}</p>
-    </div>
-  )
-}
-
-function GoogleMark() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 48 48" width="19" height="19">
-      <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
-      <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
-      <path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8l6.8-5.3Z" />
-      <path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6 29.5 4 24 4A20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12Z" />
-    </svg>
   )
 }
 

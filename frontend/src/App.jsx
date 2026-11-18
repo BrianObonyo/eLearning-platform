@@ -16,6 +16,7 @@ const EmailVerification = lazy(() => import('./pages/EmailVerification.jsx'))
 const PasswordReset = lazy(() => import('./pages/PasswordReset.jsx'))
 const CertificateVerification = lazy(() => import('./pages/CertificateVerification.jsx'))
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard.jsx'))
+const StudentAssistant = lazy(() => import('./pages/StudentAssistant.jsx'))
 const CourseCatalog = lazy(() => import('./pages/CourseCatalog.jsx'))
 const CourseView = lazy(() => import('./pages/CourseView.jsx'))
 const LessonView = lazy(() => import('./pages/LessonView.jsx'))
@@ -119,6 +120,14 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['student']}>
                   <CourseCatalog />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/student/assistant"
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <StudentAssistant />
                 </ProtectedRoute>
               }
             />

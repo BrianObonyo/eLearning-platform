@@ -29,6 +29,8 @@ optimum-erp-lms/
   with read receipts, participant-only presence, PDF attachments, and links.
 - Student profiles with an explicit edit flow for bios, profile photos, and
   optional leaderboard visibility.
+- A Study Assistant demo with local topic explanations, study-plan tips, and
+  practice questions; it does not use a live AI service.
 - Digitally signed course certificates with public signature verification and
   revocation checks.
 - Isolated code execution for Python, JavaScript, C, C++, and Java; HTML
@@ -142,6 +144,17 @@ Frontend: `http://localhost:5173`
 Backend API: `http://localhost:8000/api`
 Django admin: `http://localhost:8000/admin`
 
+## Local development troubleshooting
+
+- If Vite reports a failed hot reload or a missing module after a file was
+  renamed, reload the browser tab. If it persists, stop Vite, then run
+  `npm run dev` from `frontend/`; check the first Vite terminal error and run
+  `npm run build` to confirm the current source compiles.
+- The dashboard notifications endpoint is protected. A `401 Unauthorized`
+  while signed out or after a session expires is expected; sign in again. If
+  it continues during an active session, check that Django is running and that
+  the browser is using the same host for the frontend and its session cookies.
+
 ## Database
 
 The backend uses Microsoft SQL Server in every environment. Install ODBC Driver 18 and configure the `MSSQL_*` settings in `backend/.env`; see **[DATABASE_SETUP.md](./DATABASE_SETUP.md)** for local, Docker, production, and existing-data migration steps.
@@ -168,6 +181,11 @@ The backend uses Microsoft SQL Server in every environment. Install ODBC Driver 
 - Login/register are rate-limited (10/minute) against brute-force attempts.
 - HTTPS, HSTS, and secure cookies auto-enable in production
   (`DJANGO_DEBUG=False`) — see `backend/config/settings.py`.
+- The Study Assistant demo generates replies in the browser and does not send
+  prompts to an external AI provider. Do not add provider credentials to
+  `VITE_*` variables; frontend environment values are public in the browser
+  bundle. Any future live AI integration should keep credentials and provider
+  requests on a protected backend service.
 
 ## Project credit
 

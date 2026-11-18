@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Award, BookOpen, CalendarClock, CheckCircle2, Clock3, Compass, Download, Flame, LockKeyhole, RotateCw, Sparkles, Trophy } from 'lucide-react'
+import { ArrowRight, Award, BookOpen, CalendarClock, CheckCircle2, Clock3, Compass, Download, Flame, LockKeyhole, RotateCw, Trophy } from 'lucide-react'
 
 import DashboardLayout from '../components/DashboardLayout.jsx'
 import LearningPath from '../components/LearningPath.jsx'
@@ -9,6 +9,7 @@ import { fetchStudentDashboardData } from '../api/dashboardData.js'
 import { useAuth } from '../context/useAuth.js'
 import { api } from '../lib/api.js'
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh.js'
+import './StudentDashboard.css'
 
 const navItems = [
   { to: '/dashboard/student', label: 'Dashboard', icon: BookOpen, end: true, group: 'Overview' },
@@ -23,6 +24,11 @@ const navItems = [
 function displayName(student, auth) {
   const fullName = `${student?.first_name || ''} ${student?.last_name || ''}`.trim()
   return fullName || student?.username || auth?.email || 'Student'
+}
+
+function greetingName(user) {
+  const name = user?.first_name?.trim() || user?.username?.trim()
+  return name?.split(/\s+/)[0] || user?.email?.split('@')[0] || 'Student'
 }
 
 function formatDeadline(value) {
@@ -257,15 +263,15 @@ export default function StudentDashboard() {
 
         {!loading && !error && course && (
           <>
-            <section className="dg-hero student-learning-hero flex flex-col gap-6 rounded-2xl p-6 text-white md:flex-row md:items-center md:justify-between sm:p-8">
+            <section className="dg-hero student-learning-hero flex flex-col gap-6 p-6 text-white md:flex-row md:items-center md:justify-between sm:p-8">
               <div className="student-welcome-copy min-w-0">
                 <p className="student-welcome-label inline-flex items-center gap-2">
-                  <Sparkles size={14} aria-hidden="true" />
+                  <BookOpen size={14} aria-hidden="true" />
                   YOUR LEARNING SPACE
                 </p>
                 <p className="student-greeting-line mt-3">
                   {greetingForHour(new Date().getHours())},{' '}
-                  <span className="student-greeting-name">{displayName(auth, auth)}</span>
+                  <span className="student-greeting-name">{greetingName(auth)}</span>
                   <span className="student-greeting-wave" aria-hidden="true">👋</span>
                 </p>
                 <p className="student-course-label mt-5">PICK UP WHERE YOU LEFT OFF</p>
@@ -305,18 +311,19 @@ export default function StudentDashboard() {
                     <span><strong>{courseProgressPercent}%</strong><small>complete</small></span>
                   </span>
                   <span className="min-w-0">
-                    <strong className="block text-sm text-white">Course progress</strong>
-                    <span className="mt-1 block text-xs text-blue-100">{completedModules} of {modules.length} modules complete</span>
+                    <strong className="student-course-progress-title block text-sm text-white">Course progress</strong>
+                    <span className="student-course-progress-detail mt-1 block text-xs text-blue-100">{completedModules} of {modules.length} modules complete</span>
                     <span className="student-course-progress-track mt-3 block h-1.5 overflow-hidden rounded-full bg-blue-950/40">
-                      <span className="dg-progress-fill block h-full rounded-full bg-white" style={{ width: `${courseProgressPercent}%` }} />
+                      <span className="student-course-progress-fill dg-progress-fill block h-full rounded-full bg-white" style={{ width: `${courseProgressPercent}%` }} />
                     </span>
                   </span>
                 </div>
                 {engagement && (
                   <div className="student-next-reward mt-4" aria-label={`${engagement.xp} XP earned, ${engagement.xp_to_next_reward} XP to next reward`}>
                     <div className="flex items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-100">
-                        <Sparkles size={14} aria-hidden="true" /> Next reward
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-100">
+                        <Trophy size={14} aria-hidden="true" />
+                        Next reward
                       </span>
                       <span className="text-xs font-semibold text-blue-100">At {engagement.next_reward_at} XP</span>
                     </div>
@@ -325,14 +332,14 @@ export default function StudentDashboard() {
                       <span className="shrink-0 text-xs font-bold text-white">{engagement.xp_to_next_reward} XP to go</span>
                     </div>
                     <div
-                      className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20"
+                      className="student-next-reward-progress-track mt-2 h-1.5 overflow-hidden rounded-full bg-white/20"
                       role="progressbar"
                       aria-label="Progress toward next XP reward"
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={rewardProgressPercent}
                     >
-                      <div className="h-full rounded-full bg-[#e7ad79]" style={{ width: `${rewardProgressPercent}%` }} />
+                      <div className="student-next-reward-progress-fill h-full" style={{ width: `${rewardProgressPercent}%` }} />
                     </div>
                   </div>
                 )}
