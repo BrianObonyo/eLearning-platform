@@ -1,4 +1,5 @@
 import { smoothPath, uid, radarPoint, useCountUp, useReveal, useSpotlight } from '../hooks/useDashboardFx.js'
+import { Sparkles } from 'lucide-react'
 
 /* ------------------------------------------------------------------ */
 /* card shell                                                           */
@@ -353,12 +354,10 @@ export function Hero({ day, title, children, side }) {
 export function Skeleton({ height = 120 }) {
   return (
     <div
+      className="lms-skeleton"
       style={{
         height,
         borderRadius: 12,
-        background: 'linear-gradient(90deg, var(--line), color-mix(in srgb, var(--line) 40%, var(--card)), var(--line))',
-        backgroundSize: '200% 100%',
-        animation: 'dg-skel 1.3s ease-in-out infinite',
       }}
     />
   )
@@ -378,7 +377,12 @@ export function ErrorState({ message, onRetry }) {
 }
 
 export function EmptyState({ message }) {
-  return <p style={{ color: 'var(--mut)', fontSize: 13 }}>{message}</p>
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-dashed border-accent-teal-border bg-accent-teal-soft px-3 py-3 text-sm text-slate-600" role="status">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-accent-teal"><Sparkles size={15} aria-hidden="true" /></span>
+      <span>{message}</span>
+    </div>
+  )
 }
 
 if (typeof document !== 'undefined' && !document.getElementById('dg-skel-kf')) {

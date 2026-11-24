@@ -6,7 +6,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 
 from apps.accounts.access import can_view_course
 from apps.courses.models import Course, Module
-from .services import is_module_unlocked, is_module_complete
+from .services import is_module_unlocked, is_module_complete, module_completion_states
 
 
 class CourseProgressView(APIView):
@@ -39,12 +39,14 @@ class CourseProgressView(APIView):
             raise NotFound("Course not found.")
         if not can_view_course(request.user, course):
             raise NotFound("Course not found.")  # same as missing: don't reveal which IDs exist
-        modules = Module.objects.filter(course=course).order_by("order")
+        modules = list(Module.objects.filter(course=course).order_by("order"))
+        complete_by_module = module_completion_states(request.user, modules)
 
         result = []
+        previous_module_complete = True
         for module in modules:
-            unlocked = is_module_unlocked(request.user, module)
-            complete = is_module_complete(request.user, module) if unlocked else False
+            unlocked = previous_module_complete
+            complete = complete_by_module[module.id] if unlocked else False
 
             if complete:
                 status = "done"
@@ -59,6 +61,7 @@ class CourseProgressView(APIView):
                 "order": module.order,
                 "status": status,
             })
+            previous_module_complete = complete_by_module[module.id]
 
         return Response(result)
 
@@ -253,7 +256,9 @@ class LessonVideoSummaryView(APIView):
         from apps.enrollment.models import Enrollment
         progress = {vp.student_id: vp for vp in VideoProgress.objects.filter(lesson=lesson)}
         rows = []
-        for e in Enrollment.objects.filter(course=lesson.module.course).select_related("student"):
+        for e in Enrollment.objects.filter(
+            course=lesson.module.course, is_active=True
+        ).select_related("student"):
             vp = progress.get(e.student_id)
             rows.append({
                 "student_id": e.student_id,

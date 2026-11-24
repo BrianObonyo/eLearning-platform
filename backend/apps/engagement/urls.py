@@ -5,6 +5,7 @@ from .views import (
     CertificateDownloadView,
     CertificateListView,
     CertificateVerifyView,
+    CertificateVisibilityView,
     IssueCertificateView,
     NotificationListView,
     NotificationReadAllView,
@@ -25,5 +26,6 @@ urlpatterns = [
     path("certificates/<uuid:certificate_number>/", CertificateDetailView.as_view(), name="certificate-detail"),
     path("certificates/<uuid:certificate_number>/download/", CertificateDownloadView.as_view(), name="certificate-download"),
     path("certificates/<uuid:certificate_number>/verify/", CertificateVerifyView.as_view(), name="certificate-verify"),
+    path("certificates/<uuid:certificate_number>/visibility/", CertificateVisibilityView.as_view(), name="certificate-visibility"),
     path("certificates/<uuid:certificate_number>/revoke/", RevokeCertificateView.as_view(), name="certificate-revoke"),
 ]

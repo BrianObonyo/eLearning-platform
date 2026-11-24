@@ -27,6 +27,7 @@ const LANGUAGE_EXTENSION_LOADERS = {
 
 const MAX_RUN_CODE_LENGTH = 20_000
 const MAX_SUBMISSION_CODE_LENGTH = 50_000
+const MAX_STDIN_LENGTH = 10_000
 const RUNNER_UNAVAILABLE_MESSAGE = 'Your code could not run because the isolated runner is unavailable. You can still submit your code for grading; Run and Run tests will work once the runner is started and configured.'
 const HTML_PREVIEW_POLICY = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src data:; connect-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'; navigate-to \'none\'">'
 
@@ -51,6 +52,7 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
   const draftKey = `optimum-lms:activity-draft:${encodeURIComponent(auth?.email?.toLowerCase() || 'guest')}:${activity.id}`
   const [initialDraft] = useState(() => restoreCodeDraft(draftKey, activity.starter_code || ''))
   const [code, setCode] = useState(initialDraft.code)
+  const [stdin, setStdin] = useState('')
   const [draftStatus, setDraftStatus] = useState(initialDraft.status)
   const [output, setOutput] = useState(null)
   const [previewHtml, setPreviewHtml] = useState(null)
@@ -65,7 +67,10 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
 
   useEffect(() => {
     let cancelled = false
-    LANGUAGE_EXTENSION_LOADERS[language]()
+    const loadExtension = LANGUAGE_EXTENSION_LOADERS[language]
+    if (!loadExtension) return undefined
+
+    loadExtension()
       .then((extension) => {
         if (!cancelled) setLanguageEditor({ language, extension })
       })
@@ -103,6 +108,14 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
     setIsError(false)
   }
 
+  function handleStdinChange(event) {
+    setStdin(event.target.value)
+    setOutput(null)
+    setTestResults(null)
+    setStatus('')
+    setIsError(false)
+  }
+
   async function handleRun() {
     setBusy(true)
     setOutput(null)
@@ -111,7 +124,7 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
     setStatus('')
     setIsError(false)
     try {
-      setOutput(await api.post('/execute/run/', { language, code }))
+      setOutput(await api.post('/execute/run/', { language, code, stdin }))
     } catch (err) {
       setOutput({ error: err.code === 'CODE_RUNNER_UNAVAILABLE' ? RUNNER_UNAVAILABLE_MESSAGE : err.message })
     } finally {
@@ -215,16 +228,47 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
           }}
           className="code-mirror-editor"
           style={{ fontSize: 14 }}
-          editorProps={{ 'aria-label': `${LANGUAGE_LABELS[language]} code editor` }}
+          onCreateEditor={(view) => {
+            view.contentDOM.setAttribute('aria-label', `${LANGUAGE_LABELS[language]} code editor`)
+          }}
         />
       ) : (
-        <div
-          className={`min-h-[380px] px-4 py-6 text-sm ${languageEditor?.language === language && languageEditor.error ? 'text-rose-300' : 'text-[#858585]'}`}
-          role={languageEditor?.language === language && languageEditor.error ? 'alert' : 'status'}
-        >
-          {languageEditor?.language === language && languageEditor.error
-            ? languageEditor.error
-            : 'Loading code editor…'}
+        <>
+          <textarea
+            aria-label={`${LANGUAGE_LABELS[language]} code editor`}
+            value={code}
+            onChange={(event) => handleCodeChange(event.target.value)}
+            readOnly={busy}
+            spellCheck={false}
+            className="min-h-[380px] w-full resize-y bg-[#1e1e1e] p-4 font-mono text-sm text-[#d4d4d4] outline-none focus:ring-2 focus:ring-inset focus:ring-[#0e639c]"
+          />
+          {languageEditor?.language === language && languageEditor.error && (
+            <p className="border-t border-[#30363d] px-4 py-2 text-xs text-rose-300" role="status">
+              Syntax highlighting could not load; the plain-text editor is available.
+            </p>
+          )}
+        </>
+      )}
+
+      {language !== 'html' && (
+        <div className="border-t border-[#30363d] bg-[#1e1e1e] px-4 py-3">
+          <label htmlFor={`code-stdin-${activity.id}`} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[#858585]">
+            Program input (stdin)
+          </label>
+          <textarea
+            id={`code-stdin-${activity.id}`}
+            value={stdin}
+            onChange={handleStdinChange}
+            maxLength={MAX_STDIN_LENGTH}
+            readOnly={busy}
+            spellCheck={false}
+            rows={3}
+            placeholder="Optional input read by input(), scanf, Scanner, or stdin"
+            className="w-full resize-y rounded-md border border-[#454545] bg-[#181818] p-2 font-mono text-xs text-[#d4d4d4] outline-none focus:border-[#0e639c]"
+          />
+          <p className="mt-1 text-right text-[11px] text-[#858585]">
+            {stdin.length.toLocaleString()} / {MAX_STDIN_LENGTH.toLocaleString()} characters
+          </p>
         </div>
       )}
 
@@ -290,6 +334,10 @@ export default function CodeActivityEditor({ activity, onSubmitted }) {
               ) : (
                 <div className="font-mono text-xs">
                   {output.timed_out && <p className="editor-error mb-1">Stopped: your code ran too long (time limit).</p>}
+                  {!output.timed_out && output.exit_code !== null && output.exit_code !== undefined && output.exit_code !== 0 && (
+                    <p className="editor-error mb-1">Program exited with code {output.exit_code}.</p>
+                  )}
+                  {output.truncated && <p className="editor-error mb-1">Output was truncated to fit the display limit.</p>}
                   {output.stdout && <pre className="whitespace-pre-wrap text-[#d4d4d4]">{output.stdout}</pre>}
                   {output.stderr && <pre className="whitespace-pre-wrap text-[#f48771]">{output.stderr}</pre>}
                   {!output.stdout && !output.stderr && !output.timed_out && <span className="editor-muted">(no output)</span>}

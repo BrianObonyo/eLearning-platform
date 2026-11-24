@@ -45,7 +45,9 @@ s, r = call({"language": "python", "code": "print(input().upper())", "stdin": "h
 check("stdin works", r["stdout"].strip() == "HI")
 
 t = time.time(); s, r = call({"language": "python", "code": "while True: pass"})
-check("infinite loop is killed", r["timed_out"] or r.get("signal"), r); check("...within the wall limit", time.time() - t < 10, time.time() - t)
+elapsed = time.time() - t
+check("infinite loop is killed", r["timed_out"] or r.get("signal"), r)
+check("...within the wall limit", elapsed < 10, f"{elapsed:.2f}s")
 t = time.time(); s, r = call({"language": "python", "code": "import time; time.sleep(60)"})
 check("sleep is killed by wall clock", r["timed_out"] is True and time.time() - t < 10)
 s, r = call({"language": "javascript", "code": "while(true){}"})
@@ -55,7 +57,7 @@ s, r = call({"language": "python", "code": "x = bytearray(2*1024**3); print('all
 check("python 2GB allocation refused", "allocated" not in r["stdout"] and r["exit_code"] != 0, r)
 
 s, r = call({"language": "python", "code": "import sys\nwhile True: sys.stdout.write('A'*10000)"})
-check("output flood is capped", s == 200 and len(r["stdout"]) <= 70000 and r["truncated"], len(r.get("stdout", "")))
+check("output flood is capped", s == 200 and len(r["stdout"]) <= 70000 and r["truncated"], f"{len(r.get('stdout', ''))}")
 
 s, r = call({"language": "python", "code": "import os\nprint([k for k in os.environ if 'SANDBOX' in k or 'TOKEN' in k or 'SECRET' in k])"})
 check("secrets not in environment", r["stdout"].strip() == "[]", r["stdout"])
@@ -71,7 +73,7 @@ n = int(r["stdout"].strip() or 0) if r["stdout"].strip().isdigit() else -1
 if os.environ.get("RUNNER_IS_ROOT") == "1":
     print("SKIP fork-bomb limit (RLIMIT_NPROC does not bind root; run as non-root / rely on pids-limit)")
 else:
-    check("fork bomb bounded by RLIMIT_NPROC", 0 <= n < 200, n)
+    check("fork bomb bounded by RLIMIT_NPROC", 0 <= n < 200, str(n))
 time.sleep(0.5)
 
 s, r = call({"language": "python", "code": "print(1)"}, token="wrong")

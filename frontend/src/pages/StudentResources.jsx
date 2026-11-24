@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download, FileText, RotateCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import StudentPage, { StudentPageMessage } from '../components/StudentPage.jsx'
 import { api } from '../lib/api.js'
 
@@ -48,7 +49,16 @@ export default function StudentResources() {
           </button>
         </StudentPageMessage>
       )}
-      {!loading && !error && !resources.length && <StudentPageMessage>No downloadable resources are available in your unlocked lessons yet.</StudentPageMessage>}
+      {!loading && !error && !resources.length && (
+        <StudentPageMessage
+          variant="empty"
+          icon={FileText}
+          title="Your resource shelf is waiting"
+          action={<Link to="/dashboard/student/courses" className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800">Browse courses <span aria-hidden="true">→</span></Link>}
+        >
+          Handouts and reading materials from your lessons will be collected here as you learn.
+        </StudentPageMessage>
+      )}
       {!loading && resources.length > 0 && (
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {resources.map((resource) => (

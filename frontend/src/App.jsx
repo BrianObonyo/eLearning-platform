@@ -1,10 +1,13 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Link, Outlet, useLocation } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { ToastProvider } from './hooks/useToast.js'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AppErrorBoundary from './components/AppErrorBoundary.jsx'
+import LoadingState from './components/LoadingState.jsx'
+import DashboardLayout from './components/DashboardLayout.jsx'
+import { useAuth } from './context/useAuth.js'
 
 const Landing = lazy(() => import('./Landing.jsx'))
 const Login = lazy(() => import('./pages/Login.jsx'))
@@ -13,6 +16,7 @@ const EmailVerification = lazy(() => import('./pages/EmailVerification.jsx'))
 const PasswordReset = lazy(() => import('./pages/PasswordReset.jsx'))
 const CertificateVerification = lazy(() => import('./pages/CertificateVerification.jsx'))
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard.jsx'))
+const StudentAssistant = lazy(() => import('./pages/StudentAssistant.jsx'))
 const CourseCatalog = lazy(() => import('./pages/CourseCatalog.jsx'))
 const CourseView = lazy(() => import('./pages/CourseView.jsx'))
 const LessonView = lazy(() => import('./pages/LessonView.jsx'))
@@ -31,6 +35,19 @@ const InstructorContent = lazy(() => import('./pages/InstructorContent.jsx'))
 const InstructorSubmissions = lazy(() => import('./pages/InstructorSubmissions.jsx'))
 const InstructorStudents = lazy(() => import('./pages/InstructorStudents.jsx'))
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'))
+const AdminAccounts = lazy(() => import('./pages/AdminAccounts.jsx'))
+const Messages = lazy(() => import('./pages/Messages.jsx'))
+
+function DashboardRouteLayout() {
+  const { auth } = useAuth()
+  return (
+    <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
+      <DashboardLayout role={auth?.role} user={{ name: auth?.email || 'User' }}>
+        <Outlet />
+      </DashboardLayout>
+    </ProtectedRoute>
+  )
+}
 
 function NotFound() {
   return (
@@ -44,6 +61,18 @@ function NotFound() {
   )
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+
+  useEffect(() => {
+    if (hash) return
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    window.scrollTo({ top: 0, behavior })
+  }, [pathname, hash])
+
+  return null
+}
+
 function App() {
   return (
     <HelmetProvider>
@@ -51,10 +80,11 @@ function App() {
         <ToastProvider>
           <AppErrorBoundary>
             <BrowserRouter>
+              <ScrollToTop />
               <Suspense
                 fallback={
-                  <div className="grid min-h-screen place-items-center bg-slate-50 text-sm font-medium text-slate-600" role="status">
-                    Loading Optimum LMS...
+                  <div className="grid min-h-screen place-items-center bg-slate-50 px-5">
+                    <LoadingState label="Opening your learning space…" />
                   </div>
                 }
               >
@@ -66,6 +96,15 @@ function App() {
               <Route path="/forgot-password" element={<PasswordReset />} />
               <Route path="/reset-password" element={<PasswordReset />} />
               <Route path="/verify/:certificateNumber" element={<CertificateVerification />} />
+              <Route path="/dashboard" element={<DashboardRouteLayout />}>
+              <Route
+                path="/dashboard/messages"
+                element={
+                  <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
+                    <Messages />
+                  </ProtectedRoute>
+                }
+              />
 
             {/* Student */}
             <Route
@@ -81,6 +120,14 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['student']}>
                   <CourseCatalog />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/student/assistant"
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <StudentAssistant />
                 </ProtectedRoute>
               }
             />
@@ -222,6 +269,14 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/dashboard/instructor/community"
+              element={
+                <ProtectedRoute allowedRoles={['instructor', 'admin']}>
+                  <StudentCommunity />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Admin */}
             <Route
@@ -232,6 +287,23 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/dashboard/admin/accounts"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminAccounts />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/admin/community"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <StudentCommunity />
+                </ProtectedRoute>
+              }
+            />
+              </Route>
 
             {/* Unmatched paths land here instead of rendering a blank screen. */}
               <Route path="*" element={<NotFound />} />

@@ -41,6 +41,7 @@ MAX_BODY = 64 * 1024
 MAX_CONCURRENT = int(os.environ.get("MAX_CONCURRENT", "4"))
 MAX_PROCS = int(os.environ.get("RUN_MAX_PROCS", "32"))
 RUN_TEMP_DIR = os.environ.get("RUN_TEMP_DIR", tempfile.gettempdir())
+SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)
 
 LANGUAGES = {
     "python": {
@@ -84,15 +85,35 @@ slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 def _limits(limit_address_space, cpu_seconds=CPU_SECONDS):
     def apply():
-        os.setsid()
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 20, 1 << 20))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        resource.setrlimit(resource.RLIMIT_NPROC, (MAX_PROCS, MAX_PROCS))  # ineffective for root: run as non-root
+        setsid = getattr(os, "setsid", None)
+        if setsid is not None:
+            setsid()
+
+        cpu_limit = getattr(resource, "RLIMIT_CPU", None)
+        if cpu_limit is not None:
+            getattr(resource, "setrlimit")(cpu_limit, (cpu_seconds, cpu_seconds + 1))
+
+        fsize_limit = getattr(resource, "RLIMIT_FSIZE", None)
+        if fsize_limit is not None:
+            getattr(resource, "setrlimit")(fsize_limit, (1 << 20, 1 << 20))
+
+        nofile_limit = getattr(resource, "RLIMIT_NOFILE", None)
+        if nofile_limit is not None:
+            getattr(resource, "setrlimit")(nofile_limit, (64, 64))
+
+        core_limit = getattr(resource, "RLIMIT_CORE", None)
+        if core_limit is not None:
+            getattr(resource, "setrlimit")(core_limit, (0, 0))
+
+        nproc_limit = getattr(resource, "RLIMIT_NPROC", None)
+        if nproc_limit is not None:
+            getattr(resource, "setrlimit")(nproc_limit, (MAX_PROCS, MAX_PROCS))  # ineffective for root: run as non-root
+
         if limit_address_space:
-            limit = MEMORY_MB * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+            as_limit = getattr(resource, "RLIMIT_AS", None)
+            if as_limit is not None:
+                limit = MEMORY_MB * 1024 * 1024
+                getattr(resource, "setrlimit")(as_limit, (limit, limit))
     return apply
 
 
@@ -106,6 +127,20 @@ def _read_capped(stream, sink, cap):
             sink.append(chunk[: cap - total])
         total += len(chunk)          # keep draining so the child never blocks on a full pipe
     return total > cap
+
+
+def _kill_process_tree(pid):
+    killpg = getattr(os, "killpg", None)
+    if killpg is not None:
+        try:
+            killpg(pid, SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        return
+    try:
+        os.kill(pid, SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def _run_process(
@@ -123,7 +158,9 @@ def _run_process(
     t_err = threading.Thread(target=lambda: flags.__setitem__("e", _read_capped(proc.stderr, err, MAX_OUTPUT)))
     t_out.start(); t_err.start()
     try:
-        proc.stdin.write(stdin.encode("utf-8", "replace")[:MAX_BODY]); proc.stdin.close()
+        if proc.stdin is not None:
+            proc.stdin.write(stdin.encode("utf-8", "replace")[:MAX_BODY])
+            proc.stdin.close()
     except (BrokenPipeError, OSError):
         pass
     timed_out = False
@@ -132,10 +169,7 @@ def _run_process(
     except subprocess.TimeoutExpired:
         timed_out = True
     finally:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)   # also reaps any children it spawned
-        except (ProcessLookupError, PermissionError):
-            pass
+        _kill_process_tree(proc.pid)  # also reaps any children it spawned
         proc.wait()
     t_out.join(2); t_err.join(2)
     code_ = proc.returncode

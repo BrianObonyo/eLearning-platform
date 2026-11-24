@@ -88,7 +88,8 @@ class StudentEngagementView(APIView):
         completed_courses = sum(
             1
             for enrollment in Enrollment.objects.filter(
-                student=request.user
+                student=request.user,
+                is_active=True,
             ).select_related("course")
             if enrollment.course.modules.exists()
             and is_course_complete(request.user, enrollment.course)
@@ -355,6 +356,10 @@ class CertificateDownloadView(APIView):
         certificate = _certificate_for_user(request, certificate_number)
         if certificate.status != Certificate.Status.ISSUED:
             raise ValidationError("Revoked certificates cannot be downloaded.")
+        from .certificate_signing import verify_certificate_signature
+
+        if verify_certificate_signature(certificate) is False:
+            raise ValidationError("The certificate signature could not be verified.")
         filename = f"certificate-{certificate.certificate_number}.pdf"
         response = HttpResponse(render_certificate(certificate), content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
@@ -373,9 +378,11 @@ class CertificateVerifyView(APIView):
             fields={
                 "certificate_number": serializers.CharField(),
                 "course_title": serializers.CharField(),
-                "student_name": serializers.CharField(),
+                "student_name": serializers.CharField(allow_null=True),
                 "status": serializers.CharField(),
                 "verified": serializers.BooleanField(),
+                "signature_verified": serializers.BooleanField(allow_null=True),
+                "verification_type": serializers.CharField(),
                 "completed_on": serializers.DateField(),
                 "issued_at": serializers.DateTimeField(allow_null=True),
             },
@@ -386,19 +393,66 @@ class CertificateVerifyView(APIView):
             Certificate.objects.select_related("student", "course"),
             certificate_number=certificate_number,
         )
+        from .certificate_signing import verify_certificate_signature
+
+        signature_verified = verify_certificate_signature(certificate)
+        signed_payload = (
+            certificate.signed_payload if signature_verified is True else {}
+        )
+        verified = (
+            certificate.status == Certificate.Status.ISSUED
+            and signature_verified is True
+        )
         return Response(
             {
                 "certificate_number": str(certificate.certificate_number),
-                "course_title": certificate.course.title,
-                "student_name": certificate.student.get_full_name()
-                or certificate.student.username,
+                "course_title": signed_payload.get(
+                    "course_title", certificate.course.title
+                ),
+                "student_name": (
+                    signed_payload.get(
+                        "student_name",
+                        certificate.student.get_full_name() or certificate.student.username,
+                    )
+                    if certificate.public_name_visible
+                    else None
+                ),
                 "status": certificate.status,
-                "verified": certificate.status == Certificate.Status.ISSUED,
-                "completed_on": certificate_completion_date(certificate).isoformat(),
-                "issued_at": certificate.issued_at,
+                "verified": verified,
+                "signature_verified": signature_verified,
+                "verification_type": "ed25519" if signature_verified is not None else "unsigned",
+                "completed_on": (
+                    signed_payload.get("completed_on", "")
+                    if signed_payload
+                    else certificate_completion_date(certificate).isoformat()
+                ),
+                "issued_at": signed_payload.get("issued_at", certificate.issued_at),
             },
             headers={"Cache-Control": "no-store"},
         )
+
+
+class CertificateVisibilitySerializer(serializers.Serializer):
+    public_name_visible = serializers.BooleanField()
+
+
+class CertificateVisibilityView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        request=CertificateVisibilitySerializer,
+        responses=CertificateSerializer,
+    )
+    def post(self, request, certificate_number):
+        certificate = _certificate_for_user(request, certificate_number)
+        if role_of(request.user) != STUDENT or certificate.student_id != request.user.id:
+            raise PermissionDenied("Only the certificate owner can change name visibility.")
+
+        serializer = CertificateVisibilitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        certificate.public_name_visible = serializer.validated_data["public_name_visible"]
+        certificate.save(update_fields=["public_name_visible"])
+        return Response(CertificateSerializer(certificate).data)
 
 
 class IssueCertificateView(APIView):
@@ -427,7 +481,7 @@ class IssueCertificateView(APIView):
             student = User.objects.get(pk=request.data.get("student_id"), role=STUDENT)
         except (User.DoesNotExist, TypeError, ValueError):
             raise NotFound("Student not found.")
-        if not student.enrollments.filter(course=course).exists():
+        if not student.enrollments.filter(course=course, is_active=True).exists():
             raise NotFound("Student is not enrolled in this course.")
         try:
             certificate, _ = issue_certificate(student, course)

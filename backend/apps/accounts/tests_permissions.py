@@ -5,6 +5,11 @@ nothing about security; each case below asserts what the SERVER does when the
 wrong person asks. Convention: reading something you may not see -> 404 (the
 ID is not confirmed to exist) or an empty list; acting on it -> 403/404.
 """
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from PIL import Image
+from django.test.utils import override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
@@ -37,11 +42,16 @@ class AnonymousTests(Base):
             f"/api/progress/can-access/{w.m1.id}/", f"/api/progress/video/{w.l1.id}/",
             f"/api/progress/video/{w.l1.id}/summary/", "/api/dashboard/student/", "/api/dashboard/instructor/",
             "/api/dashboard/admin/", "/api/risk/cohort/", f"/api/risk/student/{w.student_1.id}/course/{w.course_a.id}/",
-            "/api/sequencing/me/", "/api/allocation/recommendations/", "/api/auth/me/",
+            "/api/sequencing/me/", "/api/allocation/recommendations/",
         ]
         for url in urls:
             with self.subTest(url=url):
                 self.assertEqual(self.as_().get(url).status_code, 401)
+        self.assertEqual(self.as_().get("/api/auth/me/").status_code, 204)
+        self.assertEqual(
+            self.as_().patch("/api/auth/me/", {"bio": "anonymous"}, format="json").status_code,
+            401,
+        )
         for url in ("/api/execute/run/", "/api/execute/test/", "/api/submissions/", "/api/enrollments/", "/api/courses/"):
             with self.subTest(post=url):
                 self.assertEqual(self.as_().post(url, {}, format="json").status_code, 401)
@@ -67,11 +77,66 @@ class RoleGateTests(Base):
         r = self.as_().post("/api/auth/register/", {
             "username": "sneaky", "email": "s@example.com", "password": "Str0ng-pass-word", "role": "admin", "is_staff": True,
         }, format="json")
-        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.status_code, 400)
         from apps.accounts.models import User
-        u = User.objects.get(username="sneaky")
-        self.assertEqual(u.role, "student")
-        self.assertFalse(u.is_staff or u.is_superuser)
+        self.assertFalse(User.objects.filter(username="sneaky").exists())
+
+
+class StudentProfilePhotoAccessTests(Base):
+    def test_staff_can_view_only_student_photos_in_their_authorized_scope(self):
+        image = BytesIO()
+        Image.new("RGB", (1, 1), color="blue").save(image, format="PNG")
+        image_content = image.getvalue()
+        student = self.w.student_1
+
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            student.profile_photo.save(
+                "student.png",
+                SimpleUploadedFile("student.png", image_content, content_type="image/png"),
+                save=True,
+            )
+            photo_url = f"/api/auth/students/{student.id}/profile-photo/"
+            expected_photo_path = f"/auth/students/{student.id}/profile-photo/"
+
+            admin_dashboard = self.as_(self.w.admin).get("/api/dashboard/admin/")
+            registered_student = next(
+                item for item in admin_dashboard.data["registered_students"]
+                if item["id"] == student.id
+            )
+            self.assertTrue(registered_student["profile_photo"].startswith(expected_photo_path))
+
+            instructor_dashboard = self.as_(self.w.instructor_a).get("/api/dashboard/instructor/")
+            falling_behind_student = next(
+                item for item in instructor_dashboard.data["students_falling_behind"]
+                if item["student_id"] == student.id
+            )
+            self.assertTrue(falling_behind_student["student_profile_photo"].startswith(expected_photo_path))
+
+            course_enrollments = self.as_(self.w.instructor_a).get(
+                f"/api/enrollments/?course={self.w.course_a.id}"
+            )
+            enrollment = next(item for item in course_enrollments.data if item["student"] == student.id)
+            self.assertTrue(enrollment["student_profile_photo"].startswith(expected_photo_path))
+
+            admin_response = self.as_(self.w.admin).get(photo_url)
+            self.assertEqual(admin_response.status_code, 200)
+            self.assertEqual(b"".join(admin_response.streaming_content), image_content)
+            self.assertEqual(admin_response["Cache-Control"], "private, no-store")
+            self.assertEqual(admin_response["X-Content-Type-Options"], "nosniff")
+            admin_response.close()
+
+            instructor_response = self.as_(self.w.instructor_a).get(photo_url)
+            self.assertEqual(instructor_response.status_code, 200)
+            instructor_response.close()
+
+            other_instructor_response = self.as_(self.w.instructor_b).get(photo_url)
+            self.assertEqual(other_instructor_response.status_code, 404)
+
+            student_response = self.as_(self.w.student_2).get(photo_url)
+            self.assertEqual(student_response.status_code, 404)
+
+            anonymous_response = self.as_().get(photo_url)
+            self.assertEqual(anonymous_response.status_code, 401)
 
 
 class InstructorOwnershipTests(Base):
@@ -81,6 +146,7 @@ class InstructorOwnershipTests(Base):
         b, w = self.as_(self.w.instructor_b), self.w
         self.assertEqual(b.patch(f"/api/courses/{w.course_a.id}/", {"title": "hijacked"}, format="json").status_code, 403)
         self.assertEqual(b.delete(f"/api/courses/{w.course_a.id}/").status_code, 403)
+        self.assertEqual(b.post(f"/api/courses/{w.course_a.id}/publish/").status_code, 403)
         w.course_a.refresh_from_db()
         self.assertEqual(w.course_a.title, "Course A")
 

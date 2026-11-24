@@ -35,7 +35,14 @@ export default function StudentAssignments() {
         </StudentPageMessage>
       )}
       {!loading && !error && !items.length && (
-        <StudentPageMessage>No open assignments are available in your unlocked lessons.</StudentPageMessage>
+        <StudentPageMessage
+          variant="empty"
+          icon={CircleDashed}
+          title="No assignments on your plate"
+          action={<Link to="/dashboard/student/courses" className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"><ArrowUpRight size={15} aria-hidden="true" /> Explore courses</Link>}
+        >
+          When an assignment unlocks in one of your lessons, it’ll show up here. Until then, keep exploring.
+        </StudentPageMessage>
       )}
       {!loading && !error && items.length > 0 && (
         <section className="dg-card overflow-hidden rounded-2xl border border-slate-200 bg-white">

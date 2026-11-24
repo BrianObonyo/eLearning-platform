@@ -2,7 +2,8 @@
 
 Django + Django REST Framework, organized into domain apps: `accounts`,
 `courses`, `enrollment`, `progress`, `submissions`, `quizzes`, `execution`,
-`dashboards`, `engagement`, `risk`, `sequencing`, and `allocation`.
+`dashboards`, `engagement`, `community`, `risk`, `sequencing`, and
+`allocation`, and `messaging`.
 
 ## Setup
 
@@ -22,6 +23,7 @@ Copy-Item .env.example .env
 # Edit .env with this developer's own SQL Server connection values.
 python manage.py check
 python manage.py migrate
+python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
 ```
@@ -37,6 +39,7 @@ cp .env.example .env
 # Edit .env with this developer's own SQL Server connection values.
 python manage.py check
 python manage.py migrate
+python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
 ```
@@ -47,14 +50,49 @@ instructor/admin accounts — see security note below) is at
 
 ## Database
 
-Microsoft SQL Server is the only supported database. Install ODBC Driver 18 and configure `MSSQL_DB_NAME`, `MSSQL_DB_USER`, `MSSQL_DB_PASSWORD`, `MSSQL_DB_HOST`, and `MSSQL_DB_PORT`, then run `python manage.py migrate`. See the root [DATABASE_SETUP.md](../DATABASE_SETUP.md) for certificate, Docker, and existing-data migration guidance.
+Microsoft SQL Server is the only supported runtime database. Install ODBC
+Driver 18. **Configuration limitation:** the current
+`backend/config/settings.py` connection uses `Trusted_Connection=yes` and sets
+the database user, password, and port to empty values. The SQL-auth values
+shown in `.env.example` and the setup guides are not currently used to build
+the database connection. Native Windows development therefore requires a
+trusted SQL Server identity; Docker/Linux and SQL-auth deployments need the
+connection settings fixed before following those deployment instructions.
+See the root [DATABASE_SETUP.md](../DATABASE_SETUP.md) for the documented
+setup and migration guidance.
+
+## Local certificate signing
+
+For a free local demo, generate a per-developer Ed25519 key pair once:
+
+```powershell
+python manage.py generate_certificate_signing_keys
+```
+
+The private key is stored under the current user's home directory
+(`~/.optimum-lms/keys/`), outside the repository. It stays local to avoid a
+paid vault dependency and is used by Django only when issuing certificates;
+the matching public key verifies them. Do not share or commit the private key,
+and do not regenerate it after issuing certificates because old signatures
+would no longer verify. The demo private key is not passphrase-encrypted, so
+keep it inside your own OS-protected user profile. Existing certificates
+issued before signing was enabled remain marked as unsigned and cannot receive
+cryptographic verification retroactively. This local file approach is for
+demonstrations only; production should use a protected secret or key-management
+service and configure
+`CERTIFICATE_SIGNING_PRIVATE_KEY_PATH` and
+`CERTIFICATE_SIGNING_PUBLIC_KEY_PATH`.
 
 ## What's implemented and verified
 
 Every endpoint below was tested against a running server, not just written:
 
-- **Auth**: register (student-only, see security note), login (JWT, role
+- **Auth**: register (learner or instructor; accounts require email
+  verification and administrator approval), login (JWT, role
   embedded in token), token refresh, `/me/`
+- **Social sign-in**: Google, Microsoft, and Apple ID-token flows with
+  provider verification and nonce checks; requires provider credentials and
+  matching provider-console origins/redirect URIs to work live.
 - **Courses**: full CRUD for Course → Module → Lesson → Activity,
   instructor-only writes, verified a student gets 403 trying to write
 - **Enrollment**: students self-enroll and may unenroll from their own courses;
@@ -72,6 +110,23 @@ Every endpoint below was tested against a running server, not just written:
 - **Dashboards**: all three (student/instructor/admin) return real
   aggregated data from a real multi-step scenario, and cross-role access
   is blocked (student → admin dashboard = 403)
+- **Admin account review**: admins can search and filter learner/instructor
+  accounts, verify email, approve registrations, and suspend/reactivate
+  approved accounts. Each admin action is recorded in account audit history.
+- **Community and allocation**: course discussions are scoped to course
+  membership/ownership; admin allocation recommendations summarize instructor
+  load and grading backlog.
+- **Messaging**: authenticated users can open direct conversations with any
+  active, approved, verified student, instructor, or admin. Conversation
+  membership is checked on every message and attachment request. Presence is
+  visible only to participants; messages are marked read when fetched in an
+  open conversation. PDFs are limited to 10 MB, validated as PDFs, and served
+  through an authenticated download endpoint. Admins can read message content
+  only for reported conversations, and those accesses are audited. Messages
+  are retained by default and are not end-to-end encrypted.
+- **Early-warning risk**: instructor/admin risk endpoints use the integrated
+  model and weekly performance snapshots. The model is trained on synthetic
+  labels; treat predictions as prompts for review, not authoritative outcomes.
 
 ## Operational follow-up
 
@@ -87,20 +142,22 @@ Every endpoint below was tested against a running server, not just written:
 - Production requires real `DJANGO_SECRET_KEY`, host, and CORS values; startup fails closed when they are missing.
 - Production requires SQL Server connection values and HTTPS email-link configuration.
 - Refresh tokens rotate and are blacklisted after use; clients should call `/api/auth/logout/` before clearing a session.
-- Public signup creates students only. Administrators can create instructor and admin accounts at `/admin/`, where the platform role is explicitly selectable.
+- Public signup supports learner and instructor accounts. They remain unable
+  to sign in until their email is verified and an administrator approves them.
+- Administrators can provision admin/staff accounts at `/admin/`, where the
+  platform role is explicitly selectable.
 - The first account created with `createsuperuser` is automatically assigned the `admin` platform role.
 
-## Important security fix made during testing
+## Registration role security
 
 The original `RegisterSerializer` accepted a `role` field in the request
 body — meaning anyone could `POST /api/auth/register/` with
 `"role": "admin"` and get an admin account. **This was caught and fixed**:
-public registration now always creates a `student` account regardless of
-what's sent. Instructor and admin accounts must be created through
-`/admin/` by someone who already has admin access. If you ever add a
-"create instructor" flow to the product later, make sure it's gated behind
-an existing admin's session — don't reopen this field on the public
-endpoint.
+public registration now allows learner and instructor roles but rejects
+privileged roles such as `admin`. Those registrations stay inactive until
+email verification and administrator approval are complete. Admin/staff
+accounts are provisioned through `/admin/` by an existing administrator.
+Never allow public registration to assign a privileged role.
 
 ## Role-based permission pattern
 

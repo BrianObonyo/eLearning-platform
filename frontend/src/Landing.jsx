@@ -3,40 +3,26 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  BriefcaseBusiness,
-  CircleCheckBig,
+  Check,
   GraduationCap,
+  Pencil,
   ShieldCheck,
-  Sparkles,
   Users,
 } from 'lucide-react'
 import Logo from './components/Logo.jsx'
 import { Link } from 'react-router-dom'
+import './Landing.css'
 
 const SITE_URL = window.location.origin
 
-const stats = [
-  { value: 'Courses', label: 'database-backed learning' },
-  { value: 'Progress', label: 'server-tracked milestones' },
-  { value: 'Roles', label: 'student, instructor, administrator' },
-]
+const topics = ['Web development', 'Python', 'Data and AI', 'Cloud', 'Cybersecurity', 'DevOps']
 
-const workspaces = [
-  {
-    title: 'Student',
-    description: 'Continue lessons, submit lab work, and keep momentum with guided progress tracking.',
-    icon: GraduationCap,
-  },
-  {
-    title: 'Instructor',
-    description: 'Manage curriculum, review submissions, and guide learners through each module.',
-    icon: BriefcaseBusiness,
-  },
-  {
-    title: 'Administrator',
-    description: 'Monitor platform health, manage enrollments, and keep the learning ecosystem running.',
-    icon: ShieldCheck,
-  },
+const heroBenefits = ['Hands-on labs', 'One secure sign-in', 'Progress that moves with you']
+
+const workspacePreviewItems = [
+  { icon: BookOpen, title: 'Courses and labs', detail: 'Follow a clear learning path', progress: 62 },
+  { icon: Check, title: 'Projects and assessments', detail: 'Put new skills into action' },
+  { icon: BarChart3, title: 'Progress and achievements', detail: 'See how far you have come' },
 ]
 
 const highlights = [
@@ -52,14 +38,20 @@ const highlights = [
   },
   {
     icon: Users,
-    title: 'Role-aware workflows',
-    text: 'Students, teachers, and admins see only the tools and data relevant to their account.',
+    title: 'Focused by design',
+    text: 'Learners, instructors, and administrators each get clear tools and a workspace shaped around their work.',
   },
+]
+
+const roles = [
+  { icon: GraduationCap, title: 'Learner', detail: 'Your courses and progress' },
+  { icon: Pencil, title: 'Instructor', detail: 'Your classes and feedback' },
+  { icon: Users, title: 'Administrator', detail: 'Your people and settings' },
 ]
 
 export default function Landing() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-role="student">
+    <div className="lp-page">
       <Helmet>
         <title>Optimum ERP LMS</title>
         <meta
@@ -69,177 +61,153 @@ export default function Landing() {
         <link rel="canonical" href={SITE_URL} />
       </Helmet>
 
-      <header className="border-b border-slate-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
+      <header className="lp-header">
+        <div className="lp-wrap lp-header-row">
           <Link to="/" aria-label="Optimum LMS home"><Logo tone="light" height={36} /></Link>
 
-          <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
-            <Link to="/register" className="hidden rounded-full px-4 py-2 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-flex">
-              Create account
-            </Link>
-            <Link
-              to="/login"
-              className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-white shadow-sm transition hover:bg-blue-600"
-            >
-              Log in
-            </Link>
-          </div>
+          <nav className="lp-nav" aria-label="Account">
+            <Link to="/register" className="lp-ghost">Create an account</Link>
+            <Link to="/login" className="lp-btn lp-btn-sm">Sign in</Link>
+          </nav>
         </div>
       </header>
 
       <main>
-        <section className="landing-hero mx-4 mt-4 md:mx-6 lg:mx-8">
-          <div className="mx-auto grid w-full max-w-7xl gap-12 px-0 py-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:px-0 lg:py-8">
-            <div className="dg-grow">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">
-                <Sparkles size={12} />
-                Learning workspace
-              </div>
-
-              <h1 className="mt-6 max-w-xl text-4xl font-black leading-tight tracking-tighter text-slate-900 md:text-6xl">
-                One secure place to learn, teach, and manage.
-              </h1>
-
-              <p className="mt-5 max-w-lg text-base leading-8 text-slate-600 md:text-lg">
-                Optimum LMS gives students a clear path through each course, helps instructors guide progress,
-                and gives admins an operational view of the entire learning platform.
+        <section className="lp-hero">
+          <div className="lp-hero-in">
+            <div>
+              <h1>Build the skills. Ship the work.</h1>
+              <p className="lp-lead">
+                Learn to code, build real projects, and keep your progress moving. Optimum LMS brings your tech courses,
+                labs, and achievements together in one focused space.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <Link
-                  to="/login"
-                  className="landing-primary"
-                >
-                  Sign in
-                  <ArrowRight size={17} />
+              <div className="lp-actions">
+                <Link to="/login" className="lp-btn lp-btn-gold">
+                  Sign in to your workspace
+                  <ArrowRight size={17} aria-hidden="true" />
                 </Link>
-                <Link to="/register" className="text-sm font-semibold text-slate-700 transition hover:text-slate-900">
-                  Create a student account
+                <Link to="/register" className="lp-link">
+                  New to Optimum? Register as a learner or instructor
                 </Link>
               </div>
 
-              <div className="mt-10 flex flex-wrap gap-4 text-sm text-slate-600">
-                <span className="inline-flex items-center gap-2">
-                  <CircleCheckBig size={16} className="text-emerald-400" />
-                  Structured courses
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <CircleCheckBig size={16} className="text-emerald-400" />
-                  Role-based access
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <CircleCheckBig size={16} className="text-emerald-400" />
-                  Real-time progress
-                </span>
-              </div>
+              <ul className="lp-benefits">
+                {heroBenefits.map((benefit) => (
+                  <li key={benefit}>
+                    <Check size={16} aria-hidden="true" />
+                    {benefit}
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl shadow-blue-100">
-              <div className="rounded-2xl bg-white p-5 text-slate-900">
-                <div className="flex items-center justify-between">
+            <aside className="lp-preview" aria-label="Illustrative Optimum LMS workspace preview">
+              <div className="lp-pv-top">
+                <span>
+                  <span className="lp-ic"><BookOpen size={16} aria-hidden="true" /></span>
+                  Optimum learning
+                </span>
+                <span className="lp-tag">Sample</span>
+              </div>
+
+              <div className="lp-pv-intro">
+                <p>Your learning space</p>
+                <h2>One clear next step.</h2>
+                <span>Everything you need to keep moving, all in one place.</span>
+              </div>
+
+              {workspacePreviewItems.map(({ icon: Icon, title, detail, progress }) => (
+                <div className="lp-item" key={title}>
+                  <span className="lp-ic"><Icon size={17} aria-hidden="true" /></span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">Platform overview</p>
-                    <h2 className="mt-2 text-2xl font-bold tracking-tight">Learning at a glance</h2>
-                  </div>
-                  <div className="rounded-xl bg-blue-100 p-2 text-blue-700">
-                    <BookOpen size={22} />
-                  </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-3 gap-3">
-                  {stats.map((stat) => (
-                    <div key={stat.label} className="rounded-2xl bg-slate-50 p-4 text-center">
-                      <div className="text-2xl font-black text-slate-900">{stat.value}</div>
-                      <div className="mt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                        {stat.label}
+                    <strong>{title}</strong>
+                    <small>{detail}</small>
+                    {progress != null && (
+                      <div className="lp-progress-line">
+                        <div
+                          className="lp-bar"
+                          role="progressbar"
+                          aria-label="Illustrative course completion"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={progress}
+                        >
+                          <i style={{ width: `${progress}%` }} />
+                        </div>
+                        <small>{progress}%</small>
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </div>
+                  <ArrowRight size={15} aria-hidden="true" />
                 </div>
+              ))}
 
-                <div className="mt-6 space-y-3">
-                  {[
-                    ['Course catalog', 'Browse instructor-published courses'],
-                    ['Progress tracking', 'Required work unlocks the next module'],
-                    ['Assessments', 'Submit labs and complete quizzes'],
-                  ].map(([title, description]) => (
-                    <div key={title} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
-                      <CircleCheckBig size={17} className="mt-0.5 shrink-0 text-blue-700" aria-hidden="true" />
-                      <div>
-                        <p className="font-semibold text-slate-800">{title}</p>
-                        <p className="mt-1 text-xs text-slate-500">{description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+              <p className="lp-note">
+                <ShieldCheck size={13} aria-hidden="true" />
+                Illustrative preview — your workspace reflects your own learning activity.
+              </p>
+            </aside>
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-6 py-20 lg:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">Your workspace</p>
-              <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
-                Built for the way people actually learn.
-              </h2>
-            </div>
-            <span className="text-sm text-slate-500">Access is controlled by the role attached to your account.</span>
-          </div>
-
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {workspaces.map(({ title, description, icon: Icon }) => (
-              <Link
-                key={title}
-                to="/login"
-                className="dg-card group rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-100"
-              >
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
-                  <Icon size={22} />
-                </span>
-                <h3 className="mt-6 text-xl font-bold text-slate-900">{title}</h3>
-                <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
-                <span className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-blue-700">
-                  Go to sign in
-                  <ArrowRight
-                    size={15}
-                    className="transition-transform duration-200 group-hover:translate-x-1"
-                  />
-                </span>
-              </Link>
-            ))}
-          </div>
+        <section className="lp-topics" aria-label="Course topics">
+          <ul>
+            {topics.map((topic) => <li key={topic}>{topic}</li>)}
+          </ul>
         </section>
 
-        <section className="bg-white">
-          <div className="mx-auto max-w-7xl px-6 py-20 lg:px-8">
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">Why learners stay engaged</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
-                Clear structure. Better momentum. Better outcomes.
-              </h2>
+        <section className="lp-sec" aria-labelledby="lp-highlights-title">
+          <div className="lp-wrap">
+            <div className="lp-sh">
+              <h2 id="lp-highlights-title">Clear structure. Better momentum. Better outcomes.</h2>
+              <p>Courses, labs and progress sit together, so everyone knows what is done and what comes next.</p>
             </div>
 
-            <div className="mt-10 grid gap-5 md:grid-cols-3">
+            <div className="lp-cols">
               {highlights.map(({ icon: Icon, title, text }) => (
-                <div key={title} className="dg-card rounded-3xl border border-slate-200 bg-slate-50 p-6">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-blue-700 shadow-sm">
-                    <Icon size={22} />
-                  </span>
-                  <h3 className="mt-6 text-xl font-bold text-slate-900">{title}</h3>
-                  <p className="mt-3 text-sm leading-7 text-slate-600">{text}</p>
+                <div key={title} className="lp-col">
+                  <span className="lp-ic"><Icon size={22} aria-hidden="true" /></span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
+
+        <section className="lp-sec" aria-labelledby="lp-account-title">
+          <div className="lp-wrap">
+            <div className="lp-cta">
+              <div>
+                <h2 id="lp-account-title">No role to choose. Just sign in.</h2>
+                <p>Optimum detects the role on your account and opens the matching workspace automatically.</p>
+                <Link to="/login" className="lp-btn lp-btn-gold">
+                  Go to sign in <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div>
+                {roles.map(({ icon: Icon, title, detail }) => (
+                  <div className="lp-rr" key={title}>
+                    <span className="lp-ic"><Icon size={20} aria-hidden="true" /></span>
+                    <div>
+                      <strong>{title}</strong>
+                      <small>{detail}</small>
+                    </div>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-          <span className="font-semibold text-slate-900">Optimum ERP LMS</span>
-          <span>Secure role-based access</span>
+      <footer className="lp-footer">
+        <div className="lp-wrap lp-footer-row">
+          <b>Optimum ERP LMS</b>
+          <span>One secure sign-in · Your workspace, automatically</span>
         </div>
       </footer>
     </div>

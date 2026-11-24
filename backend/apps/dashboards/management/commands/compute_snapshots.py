@@ -45,7 +45,9 @@ class Command(BaseCommand):
         created = 0
         for student in students:
             for course in courses:
-                if not Enrollment.objects.filter(student=student, course=course).exists():
+                if not Enrollment.objects.filter(
+                    student=student, course=course, is_active=True
+                ).exists():
                     continue
 
                 snapshot, was_created = PerformanceSnapshot.objects.update_or_create(

@@ -12,13 +12,15 @@ import {
 } from 'lucide-react'
 
 import DashboardLayout from '../components/DashboardLayout.jsx'
+import ProfilePhoto from '../components/ProfilePhoto.jsx'
 import GradeModal from '../components/GradeModal.jsx'
 import { api } from '../lib/api.js'
 import { useAuth } from '../context/useAuth.js'
 import { useToast } from '../hooks/useToast.js'
+import { useDashboardRefresh } from '../hooks/useDashboardRefresh.js'
 import { getCohortRisk } from '../api/risk.js'
 import {
-  Card, Donut, DonutLegend, Avatar, Pill, Skeleton, ErrorState, EmptyState,
+  Card, Donut, DonutLegend, Pill, Skeleton, ErrorState, EmptyState,
 } from '../components/charts.jsx'
 import { HeroTitle, CountUp } from '../components/fx.jsx'
 
@@ -31,15 +33,23 @@ const navItems = [
 
 const RISK_TONE = { high: 'r', medium: 'y', low: 'g' }
 
+function getStudentInitials(name) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+}
+
+function formatLastActivity(value) {
+  return value
+    ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : 'No learning activity recorded'
+}
+
 export default function InstructorDashboard() {
   const navigate = useNavigate()
   const { auth } = useAuth()
   const toast = useToast()
-  const [me, setMe] = useState(null)
   const [data, setData] = useState(null)
   const [risk, setRisk] = useState(null)
   const [error, setError] = useState('')
-  const [profileError, setProfileError] = useState('')
   const [riskError, setRiskError] = useState('')
   const [loading, setLoading] = useState(true)
   const [grading, setGrading] = useState(null)
@@ -53,14 +63,10 @@ export default function InstructorDashboard() {
   const [certificateReload, setCertificateReload] = useState(0)
 
   function fetchAll() {
-    Promise.all([
-      api.get('/dashboard/instructor/'),
-      api.me().then((data) => ({ data })).catch((profileRequestError) => ({ error: profileRequestError })),
-    ])
-      .then(([dash, profileResult]) => {
-        setData(dash)
-        setMe(profileResult.data || null)
-        setProfileError(profileResult.error?.message || '')
+    api.get('/dashboard/instructor/')
+      .then((result) => {
+        setData(result)
+        setError('')
       })
       .catch((err) => {
         setData(null)
@@ -89,6 +95,7 @@ export default function InstructorDashboard() {
   useEffect(() => {
     fetchAll()
   }, [])
+  useDashboardRefresh(fetchAll)
 
   const selectedCertificateCourse = certificateCourseId || String(data?.my_courses?.[0]?.id || '')
 
@@ -116,7 +123,10 @@ export default function InstructorDashboard() {
     return () => { cancelled = true }
   }, [selectedCertificateCourse, certificateReload])
 
-  const displayName = me ? (`${me.first_name} ${me.last_name}`.trim() || me.username) : (auth?.email || 'there')
+  const displayName = `${auth?.first_name || ''} ${auth?.last_name || ''}`.trim()
+    || auth?.username
+    || auth?.email
+    || 'there'
 
   const riskCounts = useMemo(() => {
     if (!risk?.scored) return null
@@ -135,7 +145,7 @@ export default function InstructorDashboard() {
       setGrading(null)
       load()
     } catch (err) {
-      toast(`Couldn't grade this submission: ${err.message}`)
+      toast(`Couldn't grade this submission: ${err.message}`, 'error')
     }
   }
 
@@ -180,18 +190,13 @@ export default function InstructorDashboard() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
-      <div className="space-y-6" data-role="instructor">
+      <div className="instructor-dashboard space-y-6" data-role="instructor">
         {loading && <Skeleton height={220} />}
         {error && <ErrorState message={`Couldn't load your dashboard: ${error}`} onRetry={load} />}
-        {profileError && data && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
-            Profile details are unavailable, so the account email is being shown instead. {profileError}
-          </p>
-        )}
 
         {data && (
           <>
-            <div className="dg-hero">
+            <div className="dg-hero instructor-dashboard-hero">
               <i className="dg-orb dg-o1" />
               <i className="dg-orb dg-o2" />
               <div className="dg-grow">
@@ -215,35 +220,85 @@ export default function InstructorDashboard() {
               </div>
             </div>
 
-            <div className="dg-grid">
-              <div className="dg-card dg-kpi dg-c3">
+            <div className="dg-grid instructor-dashboard-kpis">
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => navigate('/dashboard/instructor/content')}
+                aria-label={`My courses: ${data.my_courses.length}. Open course content.`}
+              >
                 <span className="dg-ic"><BookOpen /></span>
                 <div className="dg-l">My courses</div>
                 <div className="dg-v"><CountUp value={data.my_courses.length} /></div>
-                <div className="dg-d">Active this term</div>
-              </div>
-              <div className="dg-card dg-kpi dg-c3">
+                <div className="dg-d">Courses you teach</div>
+              </button>
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => navigate('/dashboard/instructor/submissions')}
+                aria-label={`Pending reviews: ${data.pending_submission_count}. Open submissions.`}
+              >
                 <span className="dg-ic"><FileCheck /></span>
                 <div className="dg-l">Pending reviews</div>
                 <div className="dg-v"><CountUp value={data.pending_submission_count} /></div>
                 <div className={`dg-d${data.pending_submission_count > 0 ? ' dg-w' : ''}`}>{data.pending_submission_count > 0 ? 'Needs attention' : 'All graded'}</div>
-              </div>
-              <div className="dg-card dg-kpi dg-c3">
+              </button>
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => document.getElementById('activity-gaps')?.scrollIntoView({ behavior: 'smooth' })}
+                aria-label={`No learning activity for 7 or more days: ${data.students_falling_behind.length}. View course activity details.`}
+              >
                 <span className="dg-ic"><TriangleAlert /></span>
-                <div className="dg-l">Inactive 7+ days</div>
+                <div className="dg-l">No learning activity 7+ days</div>
                 <div className="dg-v"><CountUp value={data.students_falling_behind.length} /></div>
-                <div className="dg-d">Quick activity signal</div>
-              </div>
-              <div className="dg-card dg-kpi dg-c3">
+                <div className="dg-d">Course activity, not sign-in</div>
+              </button>
+              <button
+                type="button"
+                className="dg-card dg-kpi dg-c3 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                onClick={() => document.getElementById('risk-table')?.scrollIntoView({ behavior: 'smooth' })}
+                aria-label={`High risk from model: ${riskCounts ? riskCounts.high : 'loading'}. View risk details.`}
+              >
                 <span className="dg-ic"><ShieldAlert /></span>
                 <div className="dg-l">High risk (model)</div>
                 <div className={`dg-v`}><CountUp value={riskCounts ? riskCounts.high : '—'} /></div>
                 <div className={`dg-d${riskCounts?.high ? ' dg-w' : ''}`}>{riskCounts ? 'From the early warning classifier' : 'Loading…'}</div>
-              </div>
+              </button>
             </div>
 
+            <Card span={12} className="instructor-grading-card">
+              <div id="grading-queue" />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3>Grading queue</h3>
+                  <div className="dg-sub">Oldest first · {data.pending_submissions.length} waiting for review</div>
+                </div>
+                <button type="button" className="dg-btn dg-ghost" onClick={() => navigate('/dashboard/instructor/submissions')}>
+                  View submissions
+                </button>
+              </div>
+              {data.pending_submissions.length === 0 && <EmptyState message="Nothing waiting for review." />}
+              {data.pending_submissions.map((s) => (
+                <div key={s.submission_id} className="dg-row">
+                  <ProfilePhoto
+                    photoPath={s.student_profile_photo}
+                    alt={`${s.student} profile photo`}
+                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                    fallback={getStudentInitials(s.student) || 'S'}
+                    fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-800"
+                  />
+                  <div className="dg-g">
+                    <b>{s.student}</b>
+                    <small>{s.activity} · {s.course} · submitted {new Date(s.submitted_at).toLocaleDateString()}</small>
+                  </div>
+                  <button className="dg-gb" onClick={() => setGrading(s)}>Grade</button>
+                </div>
+              ))}
+            </Card>
+
             <div className="dg-grid">
-              <Card span={4}>
+              <Card span={4} className="instructor-risk-summary">
                 <h3>Cohort risk breakdown</h3>
                 <div className="dg-sub">Early Warning Risk Classifier</div>
                 {riskError && <ErrorState message={riskError} onRetry={load} />}
@@ -270,7 +325,7 @@ export default function InstructorDashboard() {
                 ))}
               </Card>
 
-              <div className="dg-card dg-c8" id="risk-table">
+              <div className="dg-card dg-c8 instructor-risk-list" id="risk-table">
                 <h3>Early warning — who needs a check-in</h3>
                 <div className="dg-sub">Experimental signal trained on synthetic data; use as a review aid, not a decision — highest risk first</div>
                 {riskError && <ErrorState message={riskError} onRetry={load} />}
@@ -278,7 +333,13 @@ export default function InstructorDashboard() {
                 {risk?.scored?.length === 0 && <EmptyState message="Nobody has enough weekly history to score yet — check back after a couple of weeks of activity." />}
                 {risk?.scored?.slice(0, 8).map((s) => (
                   <div key={`${s.student_id}-${s.course_id}`} className="dg-row" style={{ alignItems: 'flex-start' }}>
-                    <Avatar name={s.student_name || String(s.student_id)} />
+                    <ProfilePhoto
+                      photoPath={s.student_profile_photo}
+                      alt={`${s.student_name || `Student ${s.student_id}`} profile photo`}
+                      className="h-10 w-10 shrink-0 rounded-full object-cover"
+                      fallback={getStudentInitials(s.student_name || '') || 'S'}
+                      fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-800"
+                    />
                     <div className="dg-g">
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                         <b>{s.student_name || `Student ${s.student_id}`}</b>
@@ -300,40 +361,30 @@ export default function InstructorDashboard() {
               </div>
             </div>
 
-            <Card span={12}>
-              <h3>Students falling behind</h3>
-              <div className="dg-sub">No completed activity in the last 7 days — a simpler, immediate signal alongside the risk model above</div>
-              {data.students_falling_behind.length === 0 && <EmptyState message="Nobody — everyone's been active this week." />}
-              {data.students_falling_behind.map((s, i) => (
-                <div key={i} className="dg-row">
-                  <Avatar name={s.student} />
+            <Card span={12} className="instructor-falling-list">
+              <div id="activity-gaps" />
+              <h3>Course activity gaps</h3>
+              <div className="dg-sub">No recorded learning activity for 7+ days. Signing in alone does not count; recently enrolled students are excluded.</div>
+              {data.students_falling_behind.length === 0 && <EmptyState message="No course activity gaps to review." />}
+              {data.students_falling_behind.map((s) => (
+                <div key={`${s.student_id}-${s.course}`} className="dg-row">
+                  <ProfilePhoto
+                    photoPath={s.student_profile_photo}
+                    alt={`${s.student} profile photo`}
+                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                    fallback={getStudentInitials(s.student) || 'S'}
+                    fallbackClassName="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-800"
+                  />
                   <div className="dg-g">
                     <b>{s.student}</b>
-                    <small>{s.course}</small>
+                    <small>{s.course} · Last recorded: {formatLastActivity(s.last_activity_at)}</small>
                   </div>
-                  <Pill tone="y">Inactive 7d+</Pill>
+                  <Pill tone="y">No learning activity</Pill>
                 </div>
               ))}
             </Card>
 
-            <Card span={12} className="" style={{}}>
-              <div id="grading-queue" />
-              <h3>Grading queue</h3>
-              <div className="dg-sub">Oldest first</div>
-              {data.pending_submissions.length === 0 && <EmptyState message="Nothing waiting for review." />}
-              {data.pending_submissions.map((s) => (
-                <div key={s.submission_id} className="dg-row">
-                  <Avatar name={s.student} />
-                  <div className="dg-g">
-                    <b>{s.student}</b>
-                    <small>{s.activity} · {s.course} · submitted {new Date(s.submitted_at).toLocaleDateString()}</small>
-                  </div>
-                  <button className="dg-gb" onClick={() => setGrading(s)}>Grade</button>
-                </div>
-              ))}
-            </Card>
-
-            <section className="dg-card rounded-2xl p-5 sm:p-6" aria-labelledby="certificate-management-heading">
+            <section className="dg-card instructor-certificate-card rounded-2xl p-5 sm:p-6" aria-labelledby="certificate-management-heading">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 id="certificate-management-heading" className="text-base font-bold text-white">Certificates</h2>

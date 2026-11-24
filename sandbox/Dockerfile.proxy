@@ -1,7 +1,25 @@
-FROM python:3.12-slim
-RUN useradd --no-create-home --shell /usr/sbin/nologin --uid 10001 runnerproxy
+FROM python:3.12-slim-bookworm
+
+# Apply available security updates to the Debian base image.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create a dedicated non-root user
+RUN useradd \
+    --no-create-home \
+    --shell /usr/sbin/nologin \
+    --uid 10001 \
+    runnerproxy
+
 WORKDIR /app
-COPY runner_proxy.py .
-USER 10001
+
+# Copy only the application
+COPY --chown=10001:10001 runner_proxy.py .
+
+# Run without root privileges
+USER 10001:10001
+
 EXPOSE 9001
-CMD ["python", "runner_proxy.py"]
+
+CMD ["python", "-u", "runner_proxy.py"]

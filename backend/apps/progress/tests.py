@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone as dt_tz
 from types import SimpleNamespace
 
 from django.core.cache import cache
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
@@ -18,6 +18,7 @@ from apps.accounts.testing import PASSWORD, World, client_for, make_user
 from apps.courses.models import Activity, Course, Lesson, Module
 from apps.progress import video
 from apps.progress.models import ActivityCompletion, VideoProgress
+from apps.progress.services import module_completion_states
 
 
 def login(email):
@@ -48,6 +49,8 @@ class LearningLoopTests(APITestCase):
                                         "max_score": 100, "max_attempts": 2, "pass_percentage": 50, "is_required": True}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         self.act = r.data["id"]
+        published = t.post(f"/api/courses/{self.course_id}/publish/")
+        self.assertEqual(published.status_code, 200, published.data)
 
     def module_statuses(self):
         return {m["module_id"]: m["status"] for m in self.learner.get(f"/api/progress/course/{self.course_id}/").data}
@@ -326,3 +329,17 @@ class VideoApiTests(APITestCase):
         week = timezone.now().date() - timedelta(days=timezone.now().weekday())
         snap = PerformanceSnapshot.snapshot_for_student_course(w.student_1, w.course_a, week)
         self.assertAlmostEqual(snap["video_watch_minutes"], 10.0, places=3)
+
+
+class ModuleCompletionStateTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.world = World()
+
+    def test_module_completion_states_use_two_bulk_queries(self):
+        modules = list(Module.objects.filter(course=self.world.course_a))
+
+        with self.assertNumQueries(2):
+            states = module_completion_states(self.world.student_1, modules)
+
+        self.assertEqual(states, {self.world.m1.pk: False, self.world.m2.pk: False})

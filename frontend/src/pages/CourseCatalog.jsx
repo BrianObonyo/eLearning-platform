@@ -25,7 +25,7 @@ export default function CourseCatalog() {
   const [showAllCourses, setShowAllCourses] = useState(false)
 
   useEffect(() => {
-    Promise.all([api.get('/courses/'), api.get('/enrollments/')])
+    Promise.all([api.get('/courses/'), api.get('/enrollments/?include_inactive=true')])
       .then(([courseList, myEnrollments]) => {
         setCourses(courseList)
         setEnrollments(myEnrollments)
@@ -34,14 +34,20 @@ export default function CourseCatalog() {
       .finally(() => setLoading(false))
   }, [])
 
-  const enrolledCourseIds = new Set(enrollments.map((enrollment) => String(enrollment.course)))
+  const activeEnrollments = enrollments.filter((enrollment) => enrollment.is_active)
+  const inactiveEnrollments = enrollments.filter((enrollment) => !enrollment.is_active)
+  const enrolledCourseIds = new Set(activeEnrollments.map((enrollment) => String(enrollment.course)))
+  const inactiveCourseIds = new Set(inactiveEnrollments.map((enrollment) => String(enrollment.course)))
   const filteredCourses = courses.filter((course) => (
     `${course.title} ${course.description || ''} ${course.instructor_name || ''}`
       .toLowerCase()
       .includes(searchTerm.trim().toLowerCase())
   ))
   const myCourses = filteredCourses.filter((course) => enrolledCourseIds.has(String(course.id)))
-  const availableCourses = filteredCourses.filter((course) => !enrolledCourseIds.has(String(course.id)))
+  const pausedCourses = filteredCourses.filter((course) => inactiveCourseIds.has(String(course.id)))
+  const availableCourses = filteredCourses.filter((course) => (
+    !enrolledCourseIds.has(String(course.id)) && !inactiveCourseIds.has(String(course.id))
+  ))
   const visibleCourses = showAllCourses ? availableCourses : availableCourses.slice(0, 6)
 
   async function handleEnroll(courseId, learningMode) {
@@ -80,9 +86,16 @@ export default function CourseCatalog() {
     }
   }
 
+  function clearSearch() {
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('search')
+    setSearchParams(nextParams, { replace: true })
+  }
+
   function renderCourseCard(course) {
-    const isEnrolled = enrolledCourseIds.has(String(course.id))
     const enrollment = enrollments.find((item) => String(item.course) === String(course.id))
+    const isEnrolled = Boolean(enrollment?.is_active)
+    const accessPaused = Boolean(enrollment && !enrollment.is_active)
     const coverImage = mediaUrl(course.thumbnail_url || course.thumbnail)
     const isUpdating = String(updatingCourseId) === String(course.id)
 
@@ -92,7 +105,7 @@ export default function CourseCatalog() {
           <Link
             to={`/dashboard/student/courses/${course.id}`}
             aria-label={`Open ${course.title}`}
-            className="absolute inset-0 z-0 rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="absolute inset-0 z-0 rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           />
         )}
         <div className="pointer-events-none relative z-10 flex flex-1 flex-col">
@@ -114,6 +127,11 @@ export default function CourseCatalog() {
                 </span>
               </div>
             )}
+            {accessPaused && (
+              <span className="absolute left-3 top-3 rounded-full bg-rose-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
+                Access paused
+              </span>
+            )}
           </div>
 
           <div className="flex flex-1 flex-col p-5">
@@ -121,17 +139,27 @@ export default function CourseCatalog() {
               <h3 className="font-bold text-slate-900">{course.title}</h3>
               <span className="dg-pill shrink-0">{course.module_count} module{course.module_count === 1 ? '' : 's'}</span>
             </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs font-medium text-slate-600">
+              {course.category && <span>{course.category}</span>}
+              {course.difficulty && <span className="capitalize">{course.difficulty}</span>}
+              {course.estimated_duration_minutes && <span>{Math.floor(course.estimated_duration_minutes / 60)}h {course.estimated_duration_minutes % 60}m</span>}
+            </div>
             <p className="mt-2 line-clamp-3 flex-1 text-sm leading-6 text-slate-600">{course.description || 'Course overview and learning materials.'}</p>
+            {!!course.tags?.length && <p className="mt-2 text-xs text-slate-500">{course.tags.join(' · ')}</p>}
             <p className="mt-3 text-xs font-medium uppercase tracking-[0.12em] text-slate-500">
               {course.instructor_name || 'Optimum LMS instructor'}
             </p>
 
             <div className="pointer-events-auto relative z-10 mt-4 flex flex-wrap gap-2">
-              {isEnrolled ? (
+              {accessPaused ? (
+                <p className="w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                  Your enrollment was deactivated by the course instructor or an administrator. Contact them to restore access; you cannot enroll again while access is paused.
+                </p>
+              ) : isEnrolled ? (
                 <>
                   <Link
                     to={`/dashboard/student/courses/${course.id}`}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                   >
                     <ArrowUpRight size={16} aria-hidden="true" /> Continue course
                   </Link>
@@ -213,8 +241,12 @@ export default function CourseCatalog() {
         {loading ? (
           <div className="dg-card rounded-3xl p-6 text-sm text-slate-500">Loading courses…</div>
         ) : courses.length === 0 ? (
-          <div className="dg-card rounded-3xl p-6 text-sm text-slate-500">
-            No courses have been created yet. Ask an instructor to add one.
+          <div className="dg-card flex flex-col items-center rounded-3xl border border-accent-teal-border bg-linear-to-br from-blue-50 via-white to-accent-teal-soft p-8 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-accent-teal shadow-sm"><BookOpen size={22} aria-hidden="true" /></span>
+            <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">A new adventure awaits</p>
+            <h3 className="mt-1 font-bold text-slate-900">No courses just yet</h3>
+            <p className="mt-1 max-w-md text-sm text-slate-600">Your instructors are getting things ready. Check back soon to find your next learning path.</p>
+            <Link to="/dashboard/messages" className="mt-4 inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-50">Ask an instructor <ArrowUpRight size={15} aria-hidden="true" /></Link>
           </div>
         ) : (
           <>
@@ -223,8 +255,11 @@ export default function CourseCatalog() {
               {availableCourses.length > 6 && !showAllCourses ? ` · showing ${myCourses.length} enrolled and 6 available` : ''}
             </p>
             {filteredCourses.length === 0 ? (
-              <div className="dg-card rounded-2xl p-6 text-sm text-slate-600">
-                No courses match “{searchTerm}”. Try a broader title or topic.
+              <div className="dg-card flex flex-col items-center rounded-2xl border border-dashed border-accent-teal-border bg-accent-teal-soft/60 p-7 text-center">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-accent-teal"><Search size={19} aria-hidden="true" /></span>
+                <h3 className="mt-3 font-semibold text-slate-900">No matches for “{searchTerm}”</h3>
+                <p className="mt-1 text-sm text-slate-600">Try a different title, topic, or instructor name.</p>
+                <button type="button" onClick={clearSearch} className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Clear search</button>
               </div>
             ) : (
               <div className="space-y-8">
@@ -239,6 +274,17 @@ export default function CourseCatalog() {
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {myCourses.map(renderCourseCard)}
+                    </div>
+                  </section>
+                )}
+                {pausedCourses.length > 0 && (
+                  <section aria-labelledby="paused-courses-heading" className="space-y-4">
+                    <div>
+                      <h3 id="paused-courses-heading" className="text-lg font-bold text-slate-900">Access paused</h3>
+                      <p className="mt-1 text-sm text-slate-600">Contact the course instructor or an administrator if you think this is a mistake.</p>
+                    </div>
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                      {pausedCourses.map(renderCourseCard)}
                     </div>
                   </section>
                 )}

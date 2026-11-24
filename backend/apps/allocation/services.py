@@ -67,7 +67,7 @@ def _enrollment_counts_by_course():
 
     return {
         row["course"]: row["n"]
-        for row in Enrollment.objects.values("course").annotate(n=Count("id"))
+        for row in Enrollment.objects.filter(is_active=True).values("course").annotate(n=Count("id"))
     }
 
 

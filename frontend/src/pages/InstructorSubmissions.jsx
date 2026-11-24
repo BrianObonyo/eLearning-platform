@@ -85,7 +85,11 @@ export default function InstructorSubmissions() {
             )}
           </ExpandableList>
         ) : (
-          <p className="rounded-2xl border border-line bg-paper p-6 text-sm text-text-muted" role="status">No submissions match this filter.</p>
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-accent-teal-border bg-accent-teal-soft/60 p-8 text-center" role="status">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-accent-teal"><FileCheck size={21} aria-hidden="true" /></span>
+            <p className="mt-3 font-semibold text-slate-900">Nothing to review right now</p>
+            <p className="mt-1 text-sm text-slate-600">New student submissions will show up here when they’re ready for feedback.</p>
+          </div>
         )}
       </div>
     </DashboardLayout>
@@ -115,7 +119,7 @@ function SubmissionRow({ submission, onGraded }) {
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-paper p-5">
+    <div className="dg-card rounded-2xl border border-line bg-paper p-5">
       <div className="flex items-start justify-between">
         <div>
           <p className="font-medium text-ink">{submission.activity_title}</p>

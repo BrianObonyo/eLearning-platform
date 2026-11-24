@@ -1,6 +1,6 @@
 # API Reference — Optimum ERP LMS
 
-Base URL: `http://localhost:8000/api` (local) — swap for your real domain
+Base URL: `http://127.0.0.1:8000/api` (local) — swap for your real domain
 in production, always over HTTPS.
 
 Every field name below is taken directly from the serializers in the
@@ -21,23 +21,23 @@ behavioral details that are not expressed by an OpenAPI schema.
 
 ## Conventions used throughout this doc
 
-- 🔒 = requires `Authorization: Bearer <access_token>` header
+- Authenticated endpoints use HttpOnly authentication cookies; send CSRF tokens for state-changing requests.
 - Role column shows who can call it: **Any** (any logged-in user),
   **Student**, **Instructor**, **Admin**, or a combination
 - Request/response bodies are JSON unless noted
-- List endpoints currently return plain JSON arrays; pagination is not configured.
+- Most list endpoints return JSON arrays; endpoints with paging or additional
+  metadata wrap their items in a `results` object.
 
 ---
 
 ## Authentication
 
-JWT-based. **Access tokens last 15 minutes, refresh tokens last 7 days**
-(`config/settings.py` → `SIMPLE_JWT`). Refresh tokens **rotate**: each call to
-`/auth/login/refresh/` returns a new refresh token and blacklists the old one, so
-concurrent refreshes must be serialised (the frontend does this — see `refreshAccessToken()`
-in `frontend/src/lib/api.js`). The access token's payload embeds `role` and `email` for
-UI routing only; **the server always re-reads the role from the database**, so a stale
-token can never grant access.
+Authentication uses short-lived JWTs stored in HttpOnly cookies; JavaScript
+does not read or persist the tokens. The frontend includes cookies on API
+requests and sends the CSRF token for state-changing requests. A refresh request
+rotates the refresh cookie; the frontend serializes refresh attempts in
+`frontend/src/lib/api.js`. Login returns the user profile (including `role`) and
+a CSRF token. The server checks permissions against the authenticated user.
 
 ### One-time email links
 
@@ -63,10 +63,10 @@ surrounding whitespace. Usernames are unique regardless of case. **Passwords are
 ### `POST /api/auth/register/`
 Public. Rate-limited to 10 requests/minute per IP.
 
-**Always creates a `student` account** — `role` is not an accepted field
-here, regardless of what's sent in the body. This is deliberate (see
-`backend/README.md` for why). Instructor/admin accounts are created via
-Django admin.
+Accepts `role` as `student` or `instructor`; if omitted it defaults to
+`student`. Other roles (including `admin`) are rejected. Both public
+registration roles remain inactive until email verification and administrator
+approval. Administrator/staff accounts are provisioned by trusted operators.
 
 Request:
 ```json
@@ -75,14 +75,25 @@ Request:
   "email": "bkimani@example.com",
   "password": "at-least-8-characters",
   "first_name": "Brian",
-  "last_name": "Kimani"
+  "last_name": "Kimani",
+  "role": "instructor"
 }
 ```
 
 Response `201`:
 ```json
-{ "id": 4, "username": "bkimani", "email": "bkimani@example.com", "first_name": "Brian", "last_name": "Kimani" }
+{
+  "id": 4, "username": "bkimani", "email": "bkimani@example.com",
+  "first_name": "Brian", "last_name": "Kimani",
+  "verification_email_sent": true,
+  "detail": "Account created. Check your email for a verification link."
+}
 ```
+New self-registered users are created inactive and unapproved. A verification
+email is sent; they must verify the address and then wait for an administrator
+to approve the account before they can sign in. A delivery failure still leaves
+the account pending and sets `verification_email_sent` to false; use the
+resend-verification endpoint.
 
 ### `POST /api/auth/login/`
 Public. Rate-limited to 10 requests/minute per IP. Logs in with **email**,
@@ -95,21 +106,54 @@ Request:
 
 Response `200`:
 ```json
-{ "access": "<jwt>", "refresh": "<jwt>" }
+{
+  "user": { "id": 4, "email": "bkimani@example.com", "role": "student" },
+  "csrfToken": "<csrf-token>"
+}
 ```
-Decode the `access` token client-side to read `role` and `email` — see
-`frontend/src/lib/api.js` → `decodeToken()`.
+The response also sets the HttpOnly access and refresh cookies. The access and
+refresh tokens are not returned in the JSON body.
 
 Errors (`401`):
 - Wrong email or password → `{"detail": "Incorrect email or password."}` (identical for unknown emails).
-- Unverified email addresses may still authenticate when the credentials are correct and the account is active. Email verification confirms mailbox ownership but is not a login requirement.
+- A user who has not verified email or is awaiting administrator approval
+  cannot sign in and receives the same neutral credential error.
 - `429` after too many attempts (10/minute per client IP; see `NUM_PROXIES` in the deployment notes).
+
+### Social sign-in and account linking
+
+`GET /api/auth/social/nonce/` issues a short-lived nonce in an HttpOnly cookie.
+The provider's ID token must contain that same nonce. `POST` the token and nonce
+to `/api/auth/google/`, `/api/auth/microsoft/`, or `/api/auth/apple/` to sign in.
+An unlinked provider identity creates a pending student account when its
+verified email is not already in use. Microsoft may omit email or provide an
+email claim without an email-verification claim. In that case, first-time
+Microsoft sign-in can supply a contact email; the LMS sends a verification
+link and does not treat the supplied address as verified. The account still
+requires separate administrator approval. A matching email never links the
+provider identity to an existing LMS account. Previously linked identities
+continue to sign in by their stable provider subject, including if their email
+claim later changes.
+
+If Microsoft omits both an email and an existing linked identity, the frontend
+retries the provider flow with a `contact_email` field after asking the user for
+an address. The API treats it as unverified and sends a verification link; it
+is never proof of email ownership by itself.
+
+To link an identity to an existing LMS account, first sign in to that account,
+then `POST /api/auth/social/link/{provider}/` with the same
+`{"credential": "...", "nonce": "..."}` body. This route requires the
+authenticated session, CSRF protection, and a valid provider token and nonce.
+Supported `{provider}` values are `google`, `microsoft`, and `apple`. A provider
+identity already linked to another account, or another identity from that
+provider already linked to this account, is rejected.
 
 ### `POST /api/auth/email/verify/` — Public
 `{ "uid": "<from link>", "token": "<from link>" }` → `200 {"detail": "..."}`; `400` if the link is
-invalid, expired (24 h) or already used.
+invalid, expired (24 h) or already used. Verification confirms mailbox ownership;
+the account remains inactive until an administrator approves it.
 
-### `POST /api/auth/email/resend-verification/` — Public (5/hour)
+### `POST /api/auth/email/resend-verification/` — Public (5/hour, 5-minute address cooldown)
 `{ "email": "..." }` → always `200` with the same message whether or not the account exists.
 
 ### `POST /api/auth/password-reset/` — Public (5/hour)
@@ -126,16 +170,13 @@ invalid/expired/used link or a password that breaks the rules above (a rejected 
 does **not** consume the link).
 
 ### `POST /api/auth/login/refresh/`
-Public. Exchange a refresh token for a new access token.
-
-Request: `{ "refresh": "<refresh_token>" }`
-With refresh rotation enabled, response: `{ "access": "<new_access_token>", "refresh": "<new_refresh_token>" }`.
-Persist both returned tokens; the submitted refresh token is blacklisted.
+Public. Uses the HttpOnly refresh cookie and CSRF token; no token is supplied in
+the JSON body. On success, returns `200 {"detail": "Session refreshed."}` and
+sets the rotated authentication cookies.
 
 ### `POST /api/auth/logout/` 🔒 — Any
-Revokes the submitted refresh token. Send `{ "refresh": "<refresh_token>" }`
-with the access-token bearer header, then clear the local session. A successful
-logout returns an empty response.
+Revokes the refresh cookie, clears the authentication cookies, and returns
+`204 No Content`.
 
 ### `GET /api/auth/me/` and `PATCH /api/auth/me/` 🔒 — Any
 Returns the logged-in user. A partial update may change `bio`,
@@ -153,11 +194,15 @@ Response:
 ```
 
 Profile photos are limited to 5 MB and private to the authenticated account.
-Fetch the returned `profile_photo` API path with the bearer token; profile image
+Fetch the returned `profile_photo` API path with the authenticated session cookies; profile image
 files are not served from public media URLs.
 
 ### `GET /api/auth/me/profile-photo/` 🔒 — Owner
 Returns the signed-in user's profile image with private, no-store caching.
+The profile page shows account details and saved profile information in
+read-only mode; selecting **Edit profile** opens the bio, photo, and leaderboard
+privacy controls. Cancel discards unsaved edits, while Save changes persists
+them and returns to the read-only view.
 
 ---
 
@@ -170,7 +215,10 @@ app below marked "Instructor/Admin write").
 Course visibility is status-aware: students see published courses only;
 instructors see their own courses plus published catalog courses; admins see
 all courses. Omitting `status` when creating a course preserves the legacy
-default of `published`; Course Content creates new courses as `draft`.
+default behavior for the model only when records are created outside the API.
+The API always creates courses as `draft`; Course Content also sends `draft`.
+Use the publish action after adding the required curriculum to make a course
+visible to students.
 
 **Important**: for `lessons` and `activities`, a student's GET requests are
 additionally filtered so locked-module content never comes back — see
@@ -188,7 +236,10 @@ List all courses.
 { "title": "Full-Stack Web Development", "description": "...", "status": "draft" }
 ```
 `instructor` is set automatically to whoever's logged in — not accepted
-in the request body. `status` may be `draft` or `published` and is optional.
+in the request body. `status` is optional and, if provided, must be `draft`.
+The API rejects `published` on creation with `400`; use
+`POST /api/courses/{id}/publish/` after the course meets publication
+requirements.
 
 ### `POST /api/courses/{id}/save_draft/` 🔒 — Owning Instructor/Admin
 Changes the course status to `draft`; students can no longer see or open it.
@@ -287,8 +338,10 @@ and optional deadline fields. Submitted code and assignment work use
 ## Enrollment
 
 ### `GET /api/enrollments/` 🔒 — Any
-Students see only their own enrollments. Instructors/admins can filter
-with `?course={id}` to see everyone enrolled in a course they teach.
+Students see only their active enrollments. Students may request their
+deactivated enrollments with `?include_inactive=true` to see which courses have
+paused access; the response includes `is_active: false`. Instructors/admins can
+filter with `?course={id}` to see everyone enrolled in a course they teach.
 
 ### `POST /api/enrollments/` 🔒 — Student only
 ```json
@@ -302,6 +355,22 @@ mode. `student` is set automatically.
 ### `DELETE /api/enrollments/{id}/` 🔒 — Student only
 Students may unenroll only from their own courses. This revokes course access
 but preserves submissions, grades, quiz attempts, and progress records.
+
+### `POST /api/enrollments/{id}/status/` 🔒 — Instructor/Admin
+Deactivate or restore course access without deleting the enrollment or the
+student's course data. Instructors may only manage enrollments in courses
+they teach; administrators may manage any enrollment. A student's access to
+other courses is unchanged.
+
+Request:
+```json
+{ "is_active": false }
+```
+
+The response is the updated enrollment, including its `is_active` state.
+Students cannot deactivate or restore their own course access through this
+endpoint. Administrators can separately suspend or reactivate a whole account
+from the account review page.
 
 ### `GET /api/live-sessions/` 🔒 — Student, instructor, or admin
 Students see upcoming sessions only for courses where they selected
@@ -448,10 +517,23 @@ and a QR code that links to public certificate verification.
 
 ### `GET /api/engagement/certificates/{certificate_number}/verify/`
 Public, read-only verification endpoint used by the certificate QR code. Returns
-the certificate ID, learner name, course title, completion date, issue time, and
-whether the certificate is currently valid. It does not expose account IDs or
-revocation notes. The frontend displays the verification result at
-`/verify/{certificate_number}`.
+the certificate ID, learner name when public name visibility is enabled, course
+title, completion date, issue time, and whether the certificate is currently
+valid. Newly issued certificates include an Ed25519 signature over a snapshot
+of the certificate details; `signature_verified` reports the cryptographic
+check and `verification_type` is `ed25519`. Pre-existing certificates are
+reported as `unsigned` and are not cryptographically verified. The learner name
+is omitted (returned as `null`) when the certificate owner has hidden it. The
+endpoint does not expose account IDs or revocation notes. The frontend displays
+the verification result at `/verify/{certificate_number}`.
+
+### `POST /api/engagement/certificates/{certificate_number}/visibility/` 🔒 — Certificate Owner
+```json
+{ "public_name_visible": false }
+```
+Allows only the certificate owner to control whether their name appears on
+public verification. The default is visible for existing and newly issued
+certificates; the owner can change visibility at any time.
 
 ### `POST /api/engagement/certificates/{certificate_number}/revoke/` 🔒 — Owning Instructor/Admin
 ```json
@@ -460,6 +542,105 @@ revocation notes. The frontend displays the verification result at
 A non-empty reason is required and recorded with the revoking account and time.
 If a later grade change invalidates course completion, its active certificate is
 automatically revoked with an audit reason.
+
+---
+
+## Private messaging
+
+Messaging is one-to-one. Any authenticated, active student, instructor, or
+admin can start a conversation with another active, approved, email-verified
+account. The API returns no email addresses in recipient search. Conversation
+and attachment access is checked against the authenticated user on every
+request. Sending a message also creates an in-app notification for the other
+participant. It contains the sender's display name and a link to the
+conversation, never the private message text or attachment.
+Profile photos are served through an authenticated conversation-participant
+endpoint; users outside the conversation cannot fetch them.
+
+### `GET /api/messages/recipients/?search={name}` 🔒 — Any
+Search requires at least two characters and returns up to 25 matching users:
+
+```json
+{ "results": [{ "id": 4, "name": "Brian Kimani", "role": "instructor" }] }
+```
+
+### `GET /api/messages/conversations/` 🔒 — Any
+Lists up to 100 of the caller's conversations with the other participant,
+unread count, latest message, and participant presence. Only participants see
+online/last-active status.
+
+### `POST /api/messages/conversations/` 🔒 — Any
+```json
+{ "recipient": 4 }
+```
+Returns the existing direct conversation if one exists, otherwise creates it.
+Self-messaging and ineligible accounts are rejected.
+
+### `GET /api/messages/conversations/{id}/` 🔒 — Participant / Admin reviewing a report
+Returns the latest 100 messages and `has_more`. Older pages can be requested
+with `?before={message_id}`. Opening the conversation marks the returned
+incoming messages as read. A sender sees a single tick until the recipient
+opens the conversation, then a double tick.
+
+Administrators can read a conversation only while a participant's report is
+open or in review. Each administrator request that reads conversation
+messages or downloads an attachment is recorded in the access audit.
+
+### `POST /api/messages/conversations/{id}/` 🔒 — Participant
+Accepts JSON or multipart form data. Send text (up to 5,000 characters), one
+PDF attachment (up to 10 MB), an HTTPS resource/video link, or a combination.
+PDF files are stored privately and downloaded through the authenticated route
+below; the original storage path is not returned.
+
+```json
+{
+  "content": "Here are the slides from today's session.",
+  "resource_url": "https://example.com/course-resource"
+}
+```
+
+### `POST /api/messages/presence/` 🔒 — Any
+Updates the caller's last-active time. The frontend sends this heartbeat while
+the messages page is open. Presence is shown only to the other participant in
+an existing conversation; status changes to offline after two minutes without
+a heartbeat.
+
+### `GET /api/messages/conversations/{id}/presence/` 🔒 — Participant
+Returns online status and, when offline, the last-active time. Other users'
+conversation IDs return `404`.
+
+### `GET|POST /api/messages/conversations/{id}/typing/` 🔒 — Participant
+`POST {"typing": true}` while composing, and `{"typing": false}` when done.
+`GET` returns `{"typing": true|false}` for the other participant. Typing status
+expires after six seconds without an update, so a closed tab cannot leave it
+stuck on. Only conversation participants can read or update this status.
+
+### `GET /api/messages/conversations/{id}/participants/{user_id}/profile-photo/` 🔒 — Participant
+Returns a participant's profile image with private, no-store caching. The
+requested user must belong to the conversation, and the caller must also be a
+participant. Other users and non-participant IDs return `404`.
+
+### `POST /api/messages/conversations/{id}/reports/` 🔒 — Participant
+```json
+{ "reason": "Please review this conversation." }
+```
+Reports the conversation for administrator review. Reporting does not delete or
+edit messages.
+
+### `GET /api/messages/reports/` 🔒 — Admin
+Lists open and in-review reports. Admins can update a report using
+`PATCH /api/messages/reports/{report_id}/` with status `in_review` or
+`resolved`. Report metadata is visible to admins; conversation content remains
+restricted until a report exists.
+
+### `GET /api/messages/attachments/{message_id}/download/` 🔒 — Participant / Admin reviewing a report
+Streams the PDF as an attachment with `nosniff` and `no-store` headers. Direct
+public media URLs are not provided.
+
+Messages are retained by default; there is no timed self-destruction. They are
+not end-to-end encrypted, so avoid sending passwords or highly sensitive
+personal information. Production deployments should use HTTPS and protect
+database and media storage according to the organization's retention policy.
 
 ---
 
@@ -575,7 +756,7 @@ wall-clock, memory, process and output limits — see `sandbox/README.md` for wh
 ```json
 { "language": "python", "code": "print(1+1)", "stdin": "" }
 ```
-→ `{ "stdout": "2\n", "stderr": "", "exit_code": 0, "timed_out": false }`
+→ `{ "stdout": "2\n", "stderr": "", "exit_code": 0, "timed_out": false, "truncated": false }`
 
 ### `POST /api/execute/test/` 🔒 — Enrolled student (module unlocked) / teaching instructor / admin
 ```json
@@ -665,9 +846,65 @@ days. See `backend/README.md` for the scaling caveat on this query.
 ```json
 {
   "total_students": 128, "total_instructors": 6, "total_courses": 4,
-  "active_enrollments": 340, "pending_submissions": 22
+  "active_enrollments": 340, "pending_submissions": 22,
+  "pending_learner_approval_count": 1,
+  "pending_learner_approvals": [
+    {
+      "id": 15, "username": "bkimani", "full_name": "Brian Kimani",
+      "email": "bkimani@example.com", "email_verified": true,
+      "date_joined": "..."
+    }
+  ]
 }
 ```
+
+### `GET /api/dashboard/admin/learner-approvals/` 🔒 — Admin only
+Returns the same pending learner records as the dashboard queue.
+
+### `POST /api/dashboard/admin/learner-approvals/{id}/approve/` 🔒 — Admin only
+Approves a verified pending learner and activates the account. Returns the
+learner profile and an empty `enrolled_courses` array. Returns `400` if the
+learner has not verified their email, and `404` if the learner is not pending
+approval.
+
+### `GET /api/dashboard/admin/accounts/` 🔒 — Admin only
+Returns a paginated list (25 per page by default; `page_size` capped at 100)
+of learner and instructor accounts. Optional query parameters: `search` (email,
+username, first name, last name), `role` (`student` or `instructor`),
+`email_verified` (`true` or `false`), and `status`
+(`pending_email_verification`, `pending_admin_approval`, `suspended`, or
+`active`).
+
+### `GET /api/dashboard/admin/accounts/{id}/` 🔒 — Admin only
+Returns the account details, explicit email verification method, verification
+time, verifier (when applicable), separate account status, and recent
+verification/approval audit events.
+
+### `POST /api/dashboard/admin/accounts/{id}/verify-email/` 🔒 — Admin only
+Administratively verifies an eligible learner or instructor email. Records
+`email_verification_method=admin_verified`, the acting administrator, timestamp,
+and an audit event. This is distinct from an email challenge and does not
+approve or activate the account. Repeating the operation returns `409`.
+
+### `POST /api/dashboard/admin/accounts/{id}/approve/` 🔒 — Admin only
+Approves and activates a verified pending learner or instructor registration.
+Email verification remains a separate requirement; the endpoint returns `400`
+for an unverified address, `404` for a missing/non-learner/non-instructor
+account, and `409` if the account is already approved. Successful approvals
+are recorded in the account audit history.
+
+### `POST /api/dashboard/admin/accounts/{id}/status/` 🔒 — Admin only
+Set the active state of an approved learner or instructor account:
+
+```json
+{ "is_active": false }
+```
+
+Use `false` to suspend and `true` to reactivate. The account must have a
+verified email and already be approved; pending accounts return `400`.
+Requesting the current state returns `409`. Success returns the updated
+account record and records `account_suspended` or `account_reactivated` in
+the account audit history.
 
 ---
 

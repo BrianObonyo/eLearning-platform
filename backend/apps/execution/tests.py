@@ -10,10 +10,16 @@ from rest_framework.test import APITestCase
 from apps.accounts.testing import World, client_for
 
 
-def runner(stdout="", exit_code=0, timed_out=False, stderr="", status=200):
+def runner(stdout="", exit_code=0, timed_out=False, stderr="", status=200, truncated=False):
     m = MagicMock()
     m.status_code = status
-    m.json.return_value = {"stdout": stdout, "stderr": stderr, "exit_code": exit_code, "timed_out": timed_out}
+    m.json.return_value = {
+        "stdout": stdout,
+        "stderr": stderr,
+        "exit_code": exit_code,
+        "timed_out": timed_out,
+        "truncated": truncated,
+    }
     return m
 
 
@@ -118,9 +124,10 @@ class ExecutionTests(APITestCase):
 
     @patch("apps.execution.views.requests.post")
     def test_huge_output_is_truncated(self, post):
-        post.return_value = runner("A" * 500_000)
+        post.return_value = runner("A" * 500_000, truncated=True)
         r = self.run_code(self.w.student_1)
         self.assertLess(len(r.data["stdout"]), 10_100)
+        self.assertTrue(r.data["truncated"])
 
     @patch("apps.execution.views.requests.post")
     def test_run_is_rate_limited(self, post):

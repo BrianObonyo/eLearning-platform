@@ -2,9 +2,10 @@
 
 Standalone ML pipeline that scores a student's likelihood of falling
 behind in the next 2 weeks, from their trailing weekly activity —
-implements the "Student Performance Intelligence Engine" spec. Built and
-tested independently of the Django backend; see `INTEGRATION.md` for how
-to wire it in.
+implements the "Student Performance Intelligence Engine" spec. The pipeline
+is integrated into the Django application: runtime scoring lives in
+`backend/apps/risk/`, using the model package in `backend/risk_engine/`.
+See `backend/apps/risk/services.py` for the Django scoring integration.
 
 ## What it does
 
@@ -54,7 +55,6 @@ src/
 models/                        # trained model + metadata (gitignore the .joblib if it's large)
 data/                           # synthetic training data
 tests/                          # pytest sanity checks
-INTEGRATION.md                 # how to wire this into your Django backend
 ```
 
 ## Model
@@ -85,8 +85,9 @@ raises an explicit error; regenerate the model and metadata together with
 
 **This ships trained on synthetic data.** It proves the pipeline works
 end-to-end (schema → features → model → explainable output). It is *not*
-validated against real student outcomes yet — see the "what's simplified"
-section in `INTEGRATION.md` before treating its output as authoritative.
+validated against real student outcomes yet. Do not treat its output as
+authoritative until it has been retrained on real outcomes and evaluated on
+a held-out real cohort.
 
 ## Extending
 

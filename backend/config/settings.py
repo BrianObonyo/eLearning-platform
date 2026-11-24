@@ -2,41 +2,59 @@
 Django settings for Optimum ERP LMS.
 """
 
+import logging
 import os
 import sys
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv
-from django.core.exceptions import ImproperlyConfigured
+try:
+    from dotenv import load_dotenv  # type: ignore[import-not-found]
+except ModuleNotFoundError:  # pragma: no cover - optional dependency in dev environments
+    def load_dotenv(*args, **kwargs):
+        return False
+
+from django.core.exceptions import ImproperlyConfigured  # type: ignore[import-not-found]
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-# Load .env file
 load_dotenv(BASE_DIR / ".env")
 
-
-# --------------------------------------------------------------------------
-# Basic settings
-# --------------------------------------------------------------------------
+# Local demos use a per-developer key directory outside the repository to avoid vault costs;
+# production should override these paths with a protected secret/key service.
+LOCAL_CERTIFICATE_KEY_DIR = Path.home() / ".optimum-lms" / "keys"
+CERTIFICATE_SIGNING_PRIVATE_KEY_PATH = Path(
+    os.environ.get(
+        "CERTIFICATE_SIGNING_PRIVATE_KEY_PATH",
+        str(LOCAL_CERTIFICATE_KEY_DIR / "certificate-ed25519-private.pem"),
+    )
+)
+CERTIFICATE_SIGNING_PUBLIC_KEY_PATH = Path(
+    os.environ.get(
+        "CERTIFICATE_SIGNING_PUBLIC_KEY_PATH",
+        str(LOCAL_CERTIFICATE_KEY_DIR / "certificate-ed25519-public.pem"),
+    )
+)
 
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
     "dev-only-change-this-in-production",
 )
+EMAIL_VERIFICATION_RESEND_COOLDOWN = int(
+    os.environ.get("EMAIL_VERIFICATION_RESEND_COOLDOWN", "300")
+)
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+MICROSOFT_OAUTH_CLIENT_ID = os.environ.get("MICROSOFT_OAUTH_CLIENT_ID", "").strip()
+APPLE_OAUTH_CLIENT_ID = os.environ.get("APPLE_OAUTH_CLIENT_ID", "").strip()
 
 ALLOWED_HOSTS = os.environ.get(
     "DJANGO_ALLOWED_HOSTS",
     "localhost,127.0.0.1,testserver",
 ).split(",")
 
-
-# --------------------------------------------------------------------------
-# Production settings validation
-# --------------------------------------------------------------------------
 
 if not DEBUG:
     required_production_settings = {
@@ -52,8 +70,13 @@ if not DEBUG:
         "MSSQL_DB_USER": os.environ.get("MSSQL_DB_USER"),
         "MSSQL_DB_PASSWORD": os.environ.get("MSSQL_DB_PASSWORD"),
         "MSSQL_DB_HOST": os.environ.get("MSSQL_DB_HOST"),
+        "CERTIFICATE_SIGNING_PRIVATE_KEY_PATH": os.environ.get(
+            "CERTIFICATE_SIGNING_PRIVATE_KEY_PATH"
+        ),
+        "CERTIFICATE_SIGNING_PUBLIC_KEY_PATH": os.environ.get(
+            "CERTIFICATE_SIGNING_PUBLIC_KEY_PATH"
+        ),
     }
-
     missing_settings = [
         name
         for name, value in required_production_settings.items()
@@ -63,18 +86,15 @@ if not DEBUG:
     if missing_settings or SECRET_KEY == "dev-only-change-this-in-production":
         raise ImproperlyConfigured(
             "Production requires real values for: "
-            + ", ".join(
-                missing_settings or ["DJANGO_SECRET_KEY"]
-            )
+            + ", ".join(missing_settings or ["DJANGO_SECRET_KEY"])
         )
 
 
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Applications
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 
 INSTALLED_APPS = [
-    # Django
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -82,14 +102,14 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
 
-    # Third party
+    # Third-party apps
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "drf_spectacular",
 
-    # Our apps
+    # Project apps
     "apps.accounts",
     "apps.courses",
     "apps.enrollment",
@@ -103,12 +123,9 @@ INSTALLED_APPS = [
     "apps.risk",
     "apps.sequencing",
     "apps.allocation",
+    "apps.messaging",
 ]
 
-
-# --------------------------------------------------------------------------
-# Middleware
-# --------------------------------------------------------------------------
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -122,10 +139,6 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-
-# --------------------------------------------------------------------------
-# URLs / Templates
-# --------------------------------------------------------------------------
 
 ROOT_URLCONF = "config.urls"
 
@@ -147,20 +160,17 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Database: Microsoft SQL Server
-# Aligned with SSMS setup:
-#   Server:   KENNETH\USER  (named instance)
-#   Database: e-learning
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 
 DATABASES = {
     "default": {
-        "ENGINE": "mssql",
-        "NAME": os.environ.get("MSSQL_DB_NAME", "e-learning"),
-        "USER": os.environ.get("MSSQL_DB_USER", "sa"),
+        "ENGINE": "config.mssql",
+        "NAME": os.environ.get("MSSQL_DB_NAME", "optimum_erp_lms"),
+        "USER": os.environ.get("MSSQL_DB_USER", ""),
         "PASSWORD": os.environ.get("MSSQL_DB_PASSWORD", ""),
-        "HOST": os.environ.get("MSSQL_DB_HOST", "KENNETH\\USER"),
+        "HOST": os.environ.get("MSSQL_DB_HOST", "localhost"),
         "PORT": os.environ.get("MSSQL_DB_PORT", "1433"),
         "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
         "OPTIONS": {
@@ -170,20 +180,14 @@ DATABASES = {
             ),
             "extra_params": os.environ.get(
                 "MSSQL_EXTRA_PARAMS",
-                (
-                    "Encrypt=yes;TrustServerCertificate=no;"
-                    if not DEBUG
-                    else "Encrypt=yes;TrustServerCertificate=yes;"
-                ),
+                "Encrypt=yes;TrustServerCertificate=no;",
             ),
         },
     }
 }
-
-
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Authentication
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -212,84 +216,62 @@ AUTH_PASSWORD_VALIDATORS = [
             "NumericPasswordValidator"
         )
     },
-    {
-        "NAME": "apps.accounts.validators.PasswordComplexityValidator"
-    },
+    {"NAME": "apps.accounts.validators.PasswordComplexityValidator"},
 ]
 
-
-# Login matches email case-insensitively
 AUTHENTICATION_BACKENDS = [
-    "apps.accounts.backends.CaseInsensitiveEmailBackend"
+    "apps.accounts.backends.CaseInsensitiveEmailBackend",
 ]
-
-
-# --------------------------------------------------------------------------
-# Password reset / email verification
-# --------------------------------------------------------------------------
 
 PASSWORD_RESET_TIMEOUT = int(
-    os.environ.get(
-        "PASSWORD_RESET_TIMEOUT",
-        str(60 * 60),
-    )
+    os.environ.get("PASSWORD_RESET_TIMEOUT", str(60 * 60))
 )
-
 EMAIL_VERIFICATION_TIMEOUT = int(
-    os.environ.get(
-        "EMAIL_VERIFICATION_TIMEOUT",
-        str(60 * 60 * 24),
-    )
+    os.environ.get("EMAIL_VERIFICATION_TIMEOUT", str(60 * 60 * 24))
 )
 
-
-# --------------------------------------------------------------------------
-# Reverse proxies
-# --------------------------------------------------------------------------
-
-NUM_PROXIES_ENV = int(
-    os.environ.get("NUM_PROXIES", "0")
-)
+# Number of reverse proxies in front of Django.
+# Project code that needs this value should read settings.NUM_PROXIES.
+NUM_PROXIES = int(os.environ.get("NUM_PROXIES", "0"))
 
 
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Django REST Framework
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 
 REST_FRAMEWORK = {
-    "NUM_PROXIES": NUM_PROXIES_ENV,
-
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.CookieJWTAuthentication",
     ),
-
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
-
     "DEFAULT_THROTTLE_CLASSES": (
         "rest_framework.throttling.ScopedRateThrottle",
     ),
-
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/minute",
         "password_reset": "5/hour",
+        "email_resend": "5/hour",
         "code_run": "30/minute",
         "upload": "30/hour",
         "video_progress": "120/minute",
+        "messaging_presence_heartbeat": "10/minute",
+        "messaging_presence_read": "30/minute",
+        "messaging_conversations": "30/minute",
+        "messaging_messages_read": "60/minute",
+        "messaging_typing_read": "60/minute",
+        "messaging_typing_write": "30/minute",
+        "messaging_recipients": "30/minute",
+        "messaging_send": "30/minute",
+        "messaging_reports": "10/hour",
     },
-
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
-
-
-# --------------------------------------------------------------------------
-# drf-spectacular (OpenAPI / Swagger)
-# --------------------------------------------------------------------------
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Optimum ERP LMS API",
-    "DESCRIPTION": "API reference for the Optimum ERP LMS backend.",
+    "DESCRIPTION": "API documentation for Optimum ERP LMS",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
@@ -310,12 +292,9 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Optimum LMS <no-reply@localhost>")
-
-# --------------------------------------------------------------------------
-# Frontend
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Frontend and email
+# ---------------------------------------------------------------------------
 
 FRONTEND_URL = os.environ.get(
     "FRONTEND_URL",
@@ -327,16 +306,10 @@ DEFAULT_FROM_EMAIL = os.environ.get(
     "Optimum LMS <no-reply@localhost>",
 )
 
-
 if not DEBUG and not FRONTEND_URL.startswith("https://"):
     raise ImproperlyConfigured(
         "Production FRONTEND_URL must use HTTPS for account security links."
     )
-
-
-# --------------------------------------------------------------------------
-# Email
-# --------------------------------------------------------------------------
 
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND",
@@ -346,54 +319,32 @@ EMAIL_BACKEND = os.environ.get(
         else "django.core.mail.backends.smtp.EmailBackend"
     ),
 )
-
 EMAIL_FILE_PATH = os.environ.get(
     "EMAIL_FILE_PATH",
     str(BASE_DIR / "sent_emails"),
 )
-
-EMAIL_HOST = os.environ.get(
-    "EMAIL_HOST",
-    "localhost",
-)
-
-EMAIL_PORT = int(
-    os.environ.get("EMAIL_PORT", "587")
-)
-
-EMAIL_HOST_USER = os.environ.get(
-    "EMAIL_HOST_USER",
-    "",
-)
-
-EMAIL_HOST_PASSWORD = os.environ.get(
-    "EMAIL_HOST_PASSWORD",
-    "",
-)
-
-EMAIL_USE_TLS = (
-    os.environ.get("EMAIL_USE_TLS", "True") == "True"
-)
-
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
 EMAIL_TIMEOUT = 10
-
 
 if (
     not DEBUG
     and EMAIL_BACKEND.endswith("smtp.EmailBackend")
     and EMAIL_HOST in ("", "localhost", "127.0.0.1")
 ):
-    import logging
-
     logging.getLogger(__name__).warning(
-        "EMAIL_HOST is not configured: verification and "
-        "password-reset emails will NOT be delivered."
+        "EMAIL_HOST is not configured. Verification and password-reset "
+        "emails will not be delivered. Configure EMAIL_HOST, "
+        "EMAIL_HOST_USER, and EMAIL_HOST_PASSWORD."
     )
 
 
-# --------------------------------------------------------------------------
-# JWT
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# JSON Web Tokens
+# ---------------------------------------------------------------------------
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
@@ -405,79 +356,70 @@ SIMPLE_JWT = {
 }
 
 
-# --------------------------------------------------------------------------
-# CORS / CSRF
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# CORS and CSRF
+# ---------------------------------------------------------------------------
 
 CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS",
-    "http://localhost:5173",
+    "http://localhost:5173,http://127.0.0.1:5173",
 ).split(",")
-
-CSRF_TRUSTED_ORIGINS = [
+CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in CORS_ALLOWED_ORIGINS
-    if origin.strip().startswith("https://")
+    if origin.strip().startswith(("http://", "https://"))
+]
+CORS_ALLOW_CREDENTIALS = True
+
+CSRF_TRUSTED_ORIGINS = [
+    origin
+    for origin in CORS_ALLOWED_ORIGINS
+    if DEBUG or origin.startswith("https://")
 ]
 
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SAMESITE = "Lax"
 
-# --------------------------------------------------------------------------
-# Code execution sandbox
-# --------------------------------------------------------------------------
 
-SANDBOX_URL = os.environ.get(
-    "SANDBOX_URL",
-    "http://localhost:9000",
-)
+# ---------------------------------------------------------------------------
+# Code execution service
+# ---------------------------------------------------------------------------
 
-SANDBOX_TOKEN = os.environ.get(
-    "SANDBOX_TOKEN",
-    "",
-)
+SANDBOX_URL = os.environ.get("SANDBOX_URL", "http://localhost:9000")
+SANDBOX_TOKEN = os.environ.get("SANDBOX_TOKEN", "")
 
 if not DEBUG and not SANDBOX_TOKEN:
-    import logging
-
     logging.getLogger(__name__).warning(
-        "SANDBOX_TOKEN is not set: "
-        "the code runner will refuse requests."
+        "SANDBOX_TOKEN is not set. The code runner will refuse requests."
     )
 
 
-# --------------------------------------------------------------------------
-# File uploads
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Upload limits
+# ---------------------------------------------------------------------------
 
 SUBMISSION_MAX_UPLOAD_MB = int(
-    os.environ.get(
-        "SUBMISSION_MAX_UPLOAD_MB",
-        "10",
-    )
+    os.environ.get("SUBMISSION_MAX_UPLOAD_MB", "10")
 )
-
 COURSE_VIDEO_MAX_UPLOAD_MB = int(
-    os.environ.get(
-        "COURSE_VIDEO_MAX_UPLOAD_MB",
-        "500",
-    )
+    os.environ.get("COURSE_VIDEO_MAX_UPLOAD_MB", "500")
 )
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
-
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+MESSAGE_ATTACHMENT_MAX_UPLOAD_MB = int(
+    os.environ.get("MESSAGE_ATTACHMENT_MAX_UPLOAD_MB", "10")
+)
 
 
-# --------------------------------------------------------------------------
-# HTTPS / Security
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# HTTPS and security
+# ---------------------------------------------------------------------------
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
-
-    SECURE_PROXY_SSL_HEADER = (
-        "HTTP_X_FORWARDED_PROTO",
-        "https",
-    )
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -486,67 +428,42 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-
 SECURE_CONTENT_TYPE_NOSNIFF = True
-
 SECURE_REFERRER_POLICY = "same-origin"
-
 X_FRAME_OPTIONS = "DENY"
 
 
-# --------------------------------------------------------------------------
-# Internationalization
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Language, static files, and media
+# ---------------------------------------------------------------------------
 
 LANGUAGE_CODE = "en-us"
-
 TIME_ZONE = "UTC"
-
 USE_I18N = True
-
 USE_TZ = True
 
-
-# --------------------------------------------------------------------------
-# Static and media files
-# --------------------------------------------------------------------------
-
 STATIC_URL = "static/"
-
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "media/"
-
 MEDIA_ROOT = BASE_DIR / "media"
-
-
-# --------------------------------------------------------------------------
-# Default primary key
-# --------------------------------------------------------------------------
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-# --------------------------------------------------------------------------
-# Testing
-# --------------------------------------------------------------------------
-
+# Use a faster password hasher during tests.
 if "test" in sys.argv:
     PASSWORD_HASHERS = [
-        "django.contrib.auth.hashers.MD5PasswordHasher"
+        "django.contrib.auth.hashers.MD5PasswordHasher",
     ]
-
-    import tempfile
-
-    MEDIA_ROOT = tempfile.mkdtemp(
-        prefix="lms_test_media_"
+    MEDIA_ROOT = Path(
+        tempfile.mkdtemp(prefix="lms_test_media_")
     )
 
 
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Video progress
-# --------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 
 VIDEO_COMPLETE_THRESHOLD = 0.9
-
 VIDEO_MAX_PLAYBACK_RATE = 2.0
