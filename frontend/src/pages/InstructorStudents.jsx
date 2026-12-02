@@ -40,6 +40,7 @@ function csvCell(value) {
 
 export default function InstructorStudents() {
   const { auth } = useAuth()
+  const isAdmin = auth?.role === 'admin'
   const toast = useToast()
   const [courses, setCourses] = useState([])
   const [courseId, setCourseId] = useState('')
@@ -181,11 +182,13 @@ export default function InstructorStudents() {
       <div className="space-y-6">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Roster</p>
-            <h1 className="mt-1 text-3xl font-bold text-ink">Students</h1>
-            <p className="mt-1 text-sm text-text-muted">Review learner enrollment and manage your roster.</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">{isAdmin ? 'Platform operations' : 'Roster'}</p>
+            <h1 className="mt-1 text-3xl font-bold text-ink">{isAdmin ? 'Learner directory' : 'Students'}</h1>
+            <p className="mt-1 text-sm text-text-muted">
+              {isAdmin ? 'Review learner access, enrollment coverage, and progress across the platform.' : 'Review learner enrollment and manage your roster.'}
+            </p>
           </div>
-          {auth?.role === 'admin' && (
+          {isAdmin && (
             <div className="flex flex-wrap gap-2">
               <a
                 href={djangoAdminUrl()}
@@ -208,9 +211,9 @@ export default function InstructorStudents() {
           )}
         </header>
 
-        {error && <div className="rounded-lg border border-line bg-coral-tint px-4 py-3 text-sm text-coral-dim">{error}</div>}
+        {error && <div className="rounded-lg border border-line bg-coral-tint px-4 py-3 text-sm text-coral-dim" role="alert">{error}</div>}
 
-        {!auth || auth.role !== 'admin' ? (
+        {!isAdmin ? (
           <div className="dg-card rounded-2xl border border-line bg-paper p-6">
             <label className="mb-1.5 block text-sm font-medium text-ink">Course</label>
             <select

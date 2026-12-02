@@ -758,10 +758,10 @@ export default function InstructorContent() {
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-600">{isAdmin ? 'Admin workspace' : 'Instructor workspace'}</p>
-              <h2 className="mt-1 text-2xl font-bold text-ink">{isAdmin ? 'Course management' : 'Course content'}</h2>
+              <h2 className="mt-1 text-2xl font-bold text-ink">{isAdmin ? 'Course publishing studio' : 'Course content'}</h2>
               <p className="mt-1 text-sm text-text-muted">
                 {isAdmin
-                  ? 'Manage any course in the catalog, including its curriculum, videos, coding activities, and publishing status.'
+                  ? 'Build and review the full course experience, from its curriculum and learning activities to student preview and publishing.'
                   : 'Create a draft course, build its modules and lessons, add videos and activities, then publish it for students.'}
               </p>
             </div>
@@ -770,7 +770,7 @@ export default function InstructorContent() {
               onClick={() => document.getElementById('create-course-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               className="course-workspace-primary inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium text-white shadow-sm"
             >
-              New course
+              Create course
             </button>
           </div>
         </div>

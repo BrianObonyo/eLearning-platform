@@ -2,6 +2,7 @@ import { Helmet } from 'react-helmet-async'
 import { Sparkles } from 'lucide-react'
 import DashboardLayout from './DashboardLayout.jsx'
 import { useAuth } from '../context/useAuth.js'
+import '../styles/StudentExperience.css'
 
 export default function StudentPage({
   title,
@@ -24,11 +25,11 @@ export default function StudentPage({
         <title>{title} — Optimum LMS</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <div className="space-y-6" data-role={role}>
-        <header>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">{role} workspace</p>
+      <div className="student-page-shell space-y-6" data-role={role}>
+        <header className="student-page-header">
+          <p className="student-page-kicker text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">{role} workspace</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">{title}</h1>
-          {description && <p className="mt-1 max-w-2xl text-sm text-slate-600">{description}</p>}
+          {description && <p className="student-page-description mt-1 max-w-2xl text-sm text-slate-600">{description}</p>}
         </header>
         {children}
       </div>

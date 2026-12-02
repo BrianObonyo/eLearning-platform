@@ -16,6 +16,7 @@ const EmailVerification = lazy(() => import('./pages/EmailVerification.jsx'))
 const PasswordReset = lazy(() => import('./pages/PasswordReset.jsx'))
 const CertificateVerification = lazy(() => import('./pages/CertificateVerification.jsx'))
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard.jsx'))
+const StudentLearningPath = lazy(() => import('./pages/StudentLearningPath.jsx'))
 const StudentAssistant = lazy(() => import('./pages/StudentAssistant.jsx'))
 const CourseCatalog = lazy(() => import('./pages/CourseCatalog.jsx'))
 const CourseView = lazy(() => import('./pages/CourseView.jsx'))
@@ -42,7 +43,11 @@ function DashboardRouteLayout() {
   const { auth } = useAuth()
   return (
     <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
-      <DashboardLayout role={auth?.role} user={{ name: auth?.email || 'User' }}>
+      <DashboardLayout
+        role={auth?.role}
+        user={{ name: auth?.email || 'User' }}
+        brandLabel={auth?.role === 'admin' ? 'ADMIN WORKSPACE' : 'Optimum LMS'}
+      >
         <Outlet />
       </DashboardLayout>
     </ProtectedRoute>
@@ -112,6 +117,14 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['student']}>
                   <StudentDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/student/learning-path"
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <StudentLearningPath />
                 </ProtectedRoute>
               }
             />

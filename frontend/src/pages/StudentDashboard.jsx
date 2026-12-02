@@ -4,17 +4,17 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Award, BookOpen, CalendarClock, CheckCircle2, Clock3, Compass, Download, Flame, LockKeyhole, RotateCw, Trophy } from 'lucide-react'
 
 import DashboardLayout from '../components/DashboardLayout.jsx'
-import LearningPath from '../components/LearningPath.jsx'
 import { fetchStudentDashboardData } from '../api/dashboardData.js'
 import { useAuth } from '../context/useAuth.js'
 import { api } from '../lib/api.js'
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh.js'
 import './StudentDashboard.css'
+import '../styles/StudentExperience.css'
 
 const navItems = [
   { to: '/dashboard/student', label: 'Dashboard', icon: BookOpen, end: true, group: 'Overview' },
   { to: '/dashboard/student/courses', label: 'My courses', icon: BookOpen, group: 'Learning' },
-  { to: '/dashboard/student#learning-path', label: 'Learning path', icon: ArrowRight, anchor: 'learning-path', group: 'Learning', mobileVisible: false },
+  { to: '/dashboard/student/learning-path', label: 'Learning path', icon: Compass, group: 'Learning', mobileVisible: false },
   { to: '/dashboard/student#deadlines', label: 'Upcoming deadlines', icon: CalendarClock, anchor: 'deadlines', group: 'Learning', mobileVisible: false },
   { to: '/dashboard/student/grades', label: 'Grades', icon: CheckCircle2, group: 'Learning' },
   { to: '/dashboard/student#achievements', label: 'Achievements', icon: Award, anchor: 'achievements', group: 'Achievements', mobileVisible: false },
@@ -99,7 +99,7 @@ export default function StudentDashboard() {
   const courses = data?.enrolled_courses || []
   const course = courses.find((item) => item.course_id === selectedCourseId) || data?.current_course || null
   const modules = course?.modules || []
-  const completedModules = modules.filter((module) => module.status === 'done').length
+  const completedModules = modules.filter((module) => ['done', 'mastered'].includes(module.status)).length
   const engagement = data?.engagement
   const achievements = engagement?.achievements || []
   const earnedAchievements = achievements.filter((item) => item.earned_at)
@@ -385,26 +385,31 @@ export default function StudentDashboard() {
               </article>
             </section>
 
-            <section id="learning-path" className="dg-card scroll-mt-6 rounded-2xl p-5 sm:p-6">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <section className="student-dashboard-path-teaser" aria-labelledby="student-path-preview-heading">
+              <div className="student-dashboard-path-copy">
+                <span className="student-dashboard-path-icon" aria-hidden="true"><Compass size={20} /></span>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Learning path</h2>
-                  <p className="dg-sub mt-1">{course.course_title}</p>
+                  <p className="student-dashboard-path-kicker">Your next milestones</p>
+                  <h2 id="student-path-preview-heading">Learning path</h2>
+                  <p>{course.current_module ? `Continue with ${course.current_module}` : `${course.course_title} · ${modules.length} modules`}</p>
                 </div>
-                <span className="text-xs text-slate-600">{modules.length} modules</span>
               </div>
-              {modules.length ? (
-                <LearningPath
-                  modules={modules}
-                  onSelectModule={(module) => {
-                    if (module.status !== 'locked') {
-                      navigate(`/dashboard/student/courses/${course.course_id}?module=${module.module_id}`)
-                    }
-                  }}
-                />
-              ) : (
-                <p className="text-sm text-slate-600" role="status">Learning path unavailable. This course has no modules yet.</p>
-              )}
+              <div className="student-dashboard-path-progress">
+                <div className="student-dashboard-path-progress-label">
+                  <span>{completedModules} of {modules.length} milestones complete</span>
+                  <strong>{courseProgressPercent}%</strong>
+                </div>
+                <div className="student-dashboard-path-track" role="progressbar" aria-label="Course learning path progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={courseProgressPercent}>
+                  <span style={{ width: `${courseProgressPercent}%` }} />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard/student/learning-path')}
+                className="student-dashboard-path-button"
+              >
+                View full path <ArrowRight size={16} aria-hidden="true" />
+              </button>
             </section>
 
             {engagement && (

@@ -1,13 +1,13 @@
 .assistant-page {
   --assistant-blue: #2447d8;
   --assistant-blue-hover: #1b38b0;
-  --assistant-navy: #102a56;
-  --assistant-ink: #172033;
-  --assistant-muted: #58667a;
-  --assistant-line: #d8e1f1;
+  --assistant-navy: #0f1d46;
+  --assistant-ink: #101a33;
+  --assistant-muted: #5d6985;
+  --assistant-line: #d8deec;
   --assistant-panel: #fff;
-  --assistant-surface: #f7f9fe;
-  --assistant-soft: #eaf0ff;
+  --assistant-surface: #f3f5fc;
+  --assistant-soft: #e8efff;
   --assistant-reply: #fff;
   color: var(--assistant-ink);
 }
@@ -33,18 +33,32 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--assistant-line);
-  border-radius: 1.25rem;
+  border-radius: 1.4rem;
   background: var(--assistant-panel);
-  box-shadow: 0 14px 36px rgb(16 42 86 / 8%);
+  box-shadow: 0 20px 46px rgb(16 26 51 / 10%);
 }
 
 .assistant-chat-header {
+  position: relative;
   display: flex;
   min-height: 4.75rem;
   align-items: center;
   gap: 0.85rem;
   padding: 0.9rem 1.25rem;
-  background: var(--assistant-navy);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(125 155 255 / 24%), transparent 50%),
+    linear-gradient(120deg, #0f1d46, #1d376f);
+}
+
+.assistant-chat-header::after {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0;
+  left: 1.25rem;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #7d9bff, #ffc857);
+  content: '';
 }
 
 .assistant-brand-icon {
@@ -54,8 +68,8 @@
   flex: none;
   place-items: center;
   border-radius: 0.9rem;
-  background: #fff;
-  color: var(--assistant-blue);
+  background: #ffc857;
+  color: #0f1d46;
 }
 
 .assistant-chat-heading {
@@ -72,7 +86,7 @@
 
 .assistant-chat-heading p {
   margin: 0.2rem 0 0;
-  color: #eaf1ff;
+  color: #dbe4fa;
   font-size: 0.8rem;
   font-weight: 500;
   line-height: 1.35;
@@ -128,6 +142,7 @@
   margin: 0 auto 0.85rem;
   place-items: center;
   border-radius: 50%;
+  border: 1px solid #d5def4;
   background: var(--assistant-soft);
   color: var(--assistant-blue);
 }
@@ -135,10 +150,10 @@
 .assistant-demo-tag {
   display: inline-flex;
   align-items: center;
-  border: 1px solid #d5deef;
+  border: 1px solid #edd8a3;
   border-radius: 999px;
   padding: 0.2rem 0.6rem;
-  background: #fff;
+  background: #fff8e6;
   color: var(--assistant-blue);
   font-size: 0.7rem;
   font-weight: 700;
@@ -253,7 +268,7 @@
 
 .assistant-composer-input:focus-visible {
   border-color: var(--assistant-blue);
-  outline: 3px solid rgb(36 71 216 / 18%);
+  outline: 3px solid rgb(36 71 216 / 20%);
   outline-offset: 1px;
 }
 
@@ -304,7 +319,7 @@
   border: 1px solid var(--assistant-line);
   border-radius: 1.15rem;
   background: var(--assistant-panel);
-  box-shadow: 0 10px 28px rgb(16 42 86 / 6%);
+  box-shadow: 0 14px 32px rgb(16 26 51 / 7%);
 }
 
 .assistant-sidebar-title {
@@ -350,9 +365,12 @@
 
 .assistant-demo-note {
   padding: 1rem 1.1rem;
-  border: 1px solid #203c70;
+  border: 1px solid #263c77;
+  border-top: 3px solid #ffc857;
   border-radius: 1rem;
-  background: var(--assistant-navy);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(125 155 255 / 20%), transparent 54%),
+    var(--assistant-navy);
   color: #fff;
 }
 
@@ -373,21 +391,21 @@
 :root[data-theme='dark'] .assistant-page {
   --assistant-ink: #e5edf7;
   --assistant-muted: #a7b5c9;
-  --assistant-line: #34445b;
-  --assistant-panel: #111c2d;
-  --assistant-surface: #18263a;
-  --assistant-soft: #1d355b;
-  --assistant-reply: #142238;
+  --assistant-line: #34465e;
+  --assistant-panel: #172438;
+  --assistant-surface: #101a29;
+  --assistant-soft: #213550;
+  --assistant-reply: #1b2b42;
 }
 
 :root[data-theme='dark'] .assistant-demo-tag {
-  border-color: #3b5274;
-  background: #17263d;
-  color: #b9d1ff;
+  border-color: #6a5a32;
+  background: #302b20;
+  color: #ffda84;
 }
 
 :root[data-theme='dark'] .assistant-composer-input {
-  border-color: var(--assistant-line);
+  border-color: #40516a;
 }
 
 :root[data-theme='dark'] .assistant-composer-input::placeholder {
@@ -411,7 +429,7 @@
 @media (max-width: 600px) {
   .assistant-chat {
     height: min(64vh, 38rem);
-    min-height: 28rem;
+    min-height: 26rem;
     border-radius: 1rem;
   }
 

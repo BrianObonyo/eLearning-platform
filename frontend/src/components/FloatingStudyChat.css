@@ -20,7 +20,7 @@
   border: 1px solid #fff;
   border-radius: 50%;
   background: #2447d8;
-  box-shadow: 0 10px 28px rgb(36 71 216 / 28%);
+  box-shadow: 0 10px 28px rgb(36 71 216 / 34%);
   color: #fff;
   cursor: pointer;
   transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
@@ -30,7 +30,7 @@
 .study-chat-launcher::before {
   position: absolute;
   inset: -6px;
-  border: 2px solid rgb(36 71 216 / 42%);
+  border: 2px solid rgb(125 155 255 / 54%);
   border-radius: inherit;
   content: "";
   pointer-events: none;
@@ -67,11 +67,11 @@
   right: calc(100% + 0.7rem);
   transform: translateY(-50%);
   padding: 0.5rem 0.75rem;
-  border: 1px solid #d5deef;
+  border: 1px solid #d8deec;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 5px 16px rgb(16 42 86 / 14%);
-  color: #142349;
+  box-shadow: 0 8px 20px rgb(16 26 51 / 15%);
+  color: #101a33;
   font-size: 0.875rem;
   font-weight: 700;
 }
@@ -105,21 +105,35 @@
   min-height: 22rem;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #d9e2f5;
+  border: 1px solid #d8deec;
   border-radius: 1.25rem;
   background: #fff;
-  box-shadow: 0 24px 64px rgb(16 42 86 / 24%);
-  color: #172033;
+  box-shadow: 0 28px 68px rgb(16 26 51 / 26%);
+  color: #101a33;
 }
 
 .study-chat-header {
+  position: relative;
   display: flex;
   min-height: 4.5rem;
   align-items: center;
   gap: 0.75rem;
   padding: 0.8rem 1rem;
-  background: #102a56;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(125 155 255 / 24%), transparent 50%),
+    linear-gradient(120deg, #0f1d46, #1d376f);
   color: #fff;
+}
+
+.study-chat-header::after {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0;
+  left: 0.9rem;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #7d9bff, #ffc857);
+  content: "";
 }
 
 .study-chat-brand-icon {
@@ -129,8 +143,8 @@
   flex: none;
   place-items: center;
   border-radius: 0.8rem;
-  background: #fff;
-  color: #142349;
+  background: #ffc857;
+  color: #0f1d46;
 }
 
 .study-chat-heading {
@@ -148,7 +162,7 @@
 
 .study-chat-heading p {
   margin: 0.15rem 0 0;
-  color: #eaf1ff;
+  color: #dbe4fa;
   font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.3;
@@ -179,7 +193,9 @@
   gap: 0.8rem;
   overflow-y: auto;
   padding: 1rem;
-  background: #f7f9fe;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(125 155 255 / 8%), transparent 50%),
+    #f3f5fc;
 }
 
 .study-chat-welcome {
@@ -194,20 +210,21 @@
   margin: 0 auto 0.7rem;
   place-items: center;
   border-radius: 50%;
-  background: #eaf0ff;
+  border: 1px solid #d5def4;
+  background: #e8efff;
   color: #2447d8;
 }
 
 .study-chat-welcome h3 {
   margin: 0;
-  color: #102a56;
+  color: #0f1d46;
   font-size: 1rem;
   font-weight: 700;
 }
 
 .study-chat-welcome > p {
   margin: 0.35rem 0 0;
-  color: #5b6678;
+  color: #5d6985;
   font-size: 0.8rem;
   line-height: 1.5;
 }
@@ -220,10 +237,10 @@
 
 .study-chat-suggestions button {
   padding: 0.65rem 0.75rem;
-  border: 1px solid #d9e2f5;
+  border: 1px solid #d8deec;
   border-radius: 0.75rem;
   background: #fff;
-  color: #142349;
+  color: #273653;
   cursor: pointer;
   font: inherit;
   font-size: 0.78rem;
@@ -233,7 +250,7 @@
 
 .study-chat-suggestions button:hover {
   border-color: #2447d8;
-  background: #f0f4ff;
+  background: #e8efff;
 }
 
 .study-chat-welcome .study-chat-demo-note {
@@ -264,15 +281,15 @@
 
 .study-chat-message-user p {
   border-bottom-right-radius: 0.3rem;
-  background: #102a56;
+  background: #2447d8;
   color: #fff;
 }
 
 .study-chat-message-assistant p {
-  border: 1px solid #dce3f2;
+  border: 1px solid #d8deec;
   border-bottom-left-radius: 0.3rem;
   background: #fff;
-  color: #263445;
+  color: #273653;
 }
 
 .study-chat-reply-icon {
@@ -282,8 +299,8 @@
   flex: none;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid #d5deef;
-  background: #eaf0ff;
+  border: 1px solid #d5def4;
+  background: #e8efff;
   color: #2447d8;
 }
 
@@ -292,7 +309,7 @@
   align-items: flex-end;
   gap: 0.55rem;
   padding: 0.75rem;
-  border-top: 1px solid #e0e5f0;
+  border-top: 1px solid #d8deec;
   background: #fff;
 }
 
@@ -302,10 +319,10 @@
   flex: 1;
   resize: vertical;
   padding: 0.65rem 0.75rem;
-  border: 1px solid #d5deef;
+  border: 1px solid #d8deec;
   border-radius: 0.85rem;
-  background: #f8faff;
-  color: #172033;
+  background: #f3f5fc;
+  color: #101a33;
   font: inherit;
   font-size: 0.8rem;
   line-height: 1.4;
@@ -313,11 +330,11 @@
 
 .study-chat-form textarea:focus {
   border-color: #2447d8;
-  outline: 3px solid rgb(36 71 216 / 16%);
+  outline: 3px solid rgb(36 71 216 / 20%);
 }
 
 .study-chat-form textarea::placeholder {
-  color: #7a8794;
+  color: #687895;
 }
 
 .study-chat-form button {
@@ -349,7 +366,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  border-top: 1px solid #e0e5f0;
+  border-top: 1px solid #d8deec;
   background: #fff;
   color: #2447d8;
   font-size: 0.75rem;
@@ -358,8 +375,67 @@
 }
 
 .study-chat-full-link:hover {
-  background: #f0f4ff;
+  background: #f3f5fc;
   color: #1b38b0;
+}
+
+:root[data-theme='dark'] .study-chat-panel {
+  border-color: #34465e;
+  background: #172438;
+  color: #e8f0fa;
+}
+
+:root[data-theme='dark'] .study-chat-messages {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(125 155 255 / 10%), transparent 50%),
+    #101a29;
+}
+
+:root[data-theme='dark'] .study-chat-welcome h3,
+:root[data-theme='dark'] .study-chat-message-assistant p,
+:root[data-theme='dark'] .study-chat-form textarea {
+  color: #e8f0fa;
+}
+
+:root[data-theme='dark'] .study-chat-welcome > p,
+:root[data-theme='dark'] .study-chat-welcome .study-chat-demo-note,
+:root[data-theme='dark'] .study-chat-form textarea::placeholder {
+  color: #a9bbd1;
+}
+
+:root[data-theme='dark'] .study-chat-suggestions button,
+:root[data-theme='dark'] .study-chat-message-assistant p,
+:root[data-theme='dark'] .study-chat-form textarea,
+:root[data-theme='dark'] .study-chat-full-link {
+  border-color: #34465e;
+  background: #172438;
+}
+
+:root[data-theme='dark'] .study-chat-suggestions button {
+  color: #dbeafe;
+}
+
+:root[data-theme='dark'] .study-chat-suggestions button:hover,
+:root[data-theme='dark'] .study-chat-full-link:hover {
+  background: #213550;
+  color: #a9c9f2;
+}
+
+:root[data-theme='dark'] .study-chat-form,
+:root[data-theme='dark'] .study-chat-full-link {
+  border-top-color: #34465e;
+}
+
+:root[data-theme='dark'] .study-chat-form {
+  background: #172438;
+}
+
+:root[data-theme='dark'] .study-chat-full-link {
+  color: #a9c9f2;
+}
+
+:root[data-theme='dark'] .study-chat-form textarea {
+  background: #101a29;
 }
 
 @media (max-width: 1023.98px) {

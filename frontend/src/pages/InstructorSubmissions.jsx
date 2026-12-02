@@ -15,12 +15,18 @@ const navItems = [
 
 export default function InstructorSubmissions() {
   const { auth } = useAuth()
+  const isAdmin = auth?.role === 'admin'
   const [submissions, setSubmissions] = useState([])
   const [filter, setFilter] = useState('submitted')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
+  const emptyState = filter === 'graded'
+    ? { title: 'No graded submissions yet', description: 'Saved grades and feedback will appear here.' }
+    : filter === ''
+      ? { title: 'No submissions found', description: 'Learner submissions will appear here once they submit work.' }
+      : { title: 'Nothing to review right now', description: 'New student submissions will show up here when they’re ready for feedback.' }
 
   function reload() {
     setLoading(true)
@@ -45,10 +51,12 @@ export default function InstructorSubmissions() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-text-muted">Review</p>
-            <h2 className="mt-1 text-2xl font-bold text-ink">Submissions</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">{isAdmin ? 'Assessment operations' : 'Review'}</p>
+            <h1 className="mt-1 text-2xl font-bold text-ink">{isAdmin ? 'Submission review' : 'Submissions'}</h1>
+            {isAdmin && <p className="mt-1 text-sm text-text-muted">Grade and follow up on learner work across every course.</p>}
           </div>
           <select
+            aria-label="Filter submissions"
             value={filter}
             onChange={(e) => {
               setLoading(true)
@@ -64,7 +72,7 @@ export default function InstructorSubmissions() {
           </select>
         </div>
 
-        {error && <div className="rounded-lg border border-line bg-coral-tint px-4 py-3 text-sm text-coral-dim">{error}</div>}
+        {error && <div className="rounded-lg border border-line bg-coral-tint px-4 py-3 text-sm text-coral-dim" role="alert">{error}</div>}
         {status && <div className="rounded-lg border border-mint/40 bg-mint/10 px-4 py-3 text-sm text-mint" role="status">{status}</div>}
 
         {loading ? (
@@ -87,8 +95,8 @@ export default function InstructorSubmissions() {
         ) : (
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-accent-teal-border bg-accent-teal-soft/60 p-8 text-center" role="status">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-accent-teal"><FileCheck size={21} aria-hidden="true" /></span>
-            <p className="mt-3 font-semibold text-slate-900">Nothing to review right now</p>
-            <p className="mt-1 text-sm text-slate-600">New student submissions will show up here when they’re ready for feedback.</p>
+            <p className="mt-3 font-semibold text-slate-900">{emptyState.title}</p>
+            <p className="mt-1 text-sm text-slate-600">{emptyState.description}</p>
           </div>
         )}
       </div>
@@ -123,6 +131,7 @@ function SubmissionRow({ submission, onGraded }) {
       <div className="flex items-start justify-between">
         <div>
           <p className="font-medium text-ink">{submission.activity_title}</p>
+          <p className="text-xs font-semibold text-primary">{submission.course_title || 'Course unavailable'}</p>
           <p className="text-sm text-text-muted">{submission.student_name || `Student #${submission.student}`}</p>
           {(submission.activity_type === 'exercise' || submission.activity_type === 'lab') && (
             <p className="text-xs text-text-dim">Submitted code · {{ python: 'Python', javascript: 'JavaScript', html: 'HTML', c: 'C', cpp: 'C++', java: 'Java' }[submission.activity_language] || submission.activity_language}</p>
@@ -146,6 +155,12 @@ function SubmissionRow({ submission, onGraded }) {
         <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-panel p-3 font-mono text-xs text-ink">
           {submission.content}
         </pre>
+      )}
+      {submission.status === 'graded' && submission.feedback && (
+        <div className="mt-3 rounded-xl border border-accent-teal-border bg-accent-teal-soft/60 p-3">
+          <p className="text-xs font-semibold text-primary">Feedback sent to learner</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{submission.feedback}</p>
+        </div>
       )}
       {submission.github_url && (
         <a href={submission.github_url} target="_blank" rel="noreferrer" className="mt-2 block text-sm text-coral hover:underline">

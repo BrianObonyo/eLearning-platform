@@ -7,7 +7,6 @@ import {
   Bell,
   Bookmark,
   BookOpen,
-  CalendarClock,
   Check,
   ClipboardList,
   ChevronDown,
@@ -21,6 +20,7 @@ import {
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Route,
   Search,
   Settings,
   Sparkles,
@@ -35,6 +35,7 @@ import { Link } from 'react-router-dom'
 import ProfilePhoto from './ProfilePhoto.jsx'
 import { useToast } from '../hooks/useToast.js'
 import FloatingStudyChat from './FloatingStudyChat.jsx'
+import './AdminShell.css'
 
 const roleLabels = {
   student: 'Student',
@@ -55,8 +56,8 @@ const sharedNavItems = {
     { to: '/dashboard/student', label: 'Dashboard', icon: LayoutDashboard, end: true, group: 'Overview' },
     { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Messaging' },
     { to: '/dashboard/student/courses', label: 'My courses', icon: BookOpen, group: 'Learning' },
+    { to: '/dashboard/student/learning-path', label: 'Learning path', icon: Route, group: 'Learning', mobileVisible: false },
     { to: '/dashboard/student/assistant', label: 'Study Assistant', icon: Sparkles, group: 'Learning' },
-    { to: '/dashboard/student#learning-path', label: 'Learning path', icon: CalendarClock, anchor: 'learning-path', group: 'Learning', mobileVisible: false },
     { to: '/dashboard/student/assignments', label: 'Assignments', icon: ClipboardList, group: 'Learning', mobileVisible: false },
     { to: '/dashboard/student/grades', label: 'Grades', icon: GraduationCap, group: 'Learning' },
     { to: '/dashboard/student/achievements', label: 'Achievements', icon: Award, group: 'Recognition' },
@@ -77,11 +78,12 @@ const sharedNavItems = {
   ],
   admin: [
     { to: '/dashboard/admin', label: 'Overview', icon: LayoutDashboard, end: true, group: 'Overview' },
-    { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Messaging' },
-    { to: '/dashboard/instructor/content', label: 'Courses & content', icon: BookOpen, group: 'Management' },
-    { to: '/dashboard/instructor/submissions', label: 'Submissions', icon: FileCheck, group: 'Management' },
-    { to: '/dashboard/admin/community', label: 'Community', icon: Users, group: 'Management' },
-    { to: '/dashboard/instructor/students', label: 'Students', icon: Users, group: 'Management' },
+    { to: '/dashboard/instructor/content', label: 'Courses & content', icon: BookOpen, group: 'Learning' },
+    { to: '/dashboard/instructor/students', label: 'Learners', icon: Users, group: 'Learning' },
+    { to: '/dashboard/instructor/submissions', label: 'Submissions', icon: FileCheck, group: 'Learning' },
+    { to: '/dashboard/admin/accounts', label: 'Account verification', icon: BadgeCheck, group: 'Administration' },
+    { to: '/dashboard/admin/community', label: 'Community', icon: Users, group: 'Community' },
+    { to: '/dashboard/messages', label: 'Messages', icon: MessageSquare, group: 'Community' },
   ],
 }
 
@@ -307,6 +309,7 @@ function DashboardLayoutFrame({
   const visibleNotifications = showAllNotifications ? notifications : notifications.slice(0, 5)
   const currentNavItems = sharedNavItems[role] || navItems
   const mobileNavItems = currentNavItems.filter((item) => item.mobileVisible !== false).slice(0, 5)
+  const searchPrompt = role === 'admin' ? 'Search learners, courses...' : 'Search courses, labs...'
 
   function navigateToNavItem(item) {
     if (item.anchor) {
@@ -362,12 +365,14 @@ function DashboardLayoutFrame({
       <aside className={`dashboard-sidebar sticky top-0 z-10 hidden h-screen shrink-0 self-start overflow-hidden border-r border-slate-200 bg-white text-slate-700 shadow-[10px_0_30px_-18px_rgba(15,23,42,0.14)] transition-[width] duration-300 ease-out lg:flex lg:flex-col ${sidebarCollapsed ? 'is-collapsed w-20' : 'w-62.5'}`}>
         <div className={`dashboard-sidebar-brand flex min-h-18 items-center border-b border-slate-200 py-4 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
           {sidebarCollapsed ? (
-            <Logo tone="light" mark height={32} />
+            <div className="admin-sidebar-logo-mark">
+              <Logo tone="dark" mark height={24} />
+            </div>
           ) : (
-            <div className="min-w-0">
-              <Logo tone="light" height={32} />
+            <div className="admin-sidebar-brand-logo min-w-0">
+              <Logo tone="dark" height={30} className="admin-sidebar-logo" />
               {brandLabel && brandLabel !== 'Optimum LMS' && (
-            <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{brandLabel}</div>
+                <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{brandLabel}</div>
               )}
             </div>
           )}
@@ -442,7 +447,16 @@ function DashboardLayoutFrame({
 
         {/* Sidebar Footer Progress & Avatar */}
         <div className={`dashboard-sidebar-footer mt-auto shrink-0 border-t border-slate-200 py-4 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
-          {!sidebarCollapsed && <div className="mb-3 px-1">
+          {!sidebarCollapsed && role === 'admin' && (
+            <div className="admin-sidebar-workspace">
+              <span><BadgeCheck size={16} aria-hidden="true" /></span>
+              <div>
+                <strong>Admin workspace</strong>
+                <small>Platform operations</small>
+              </div>
+            </div>
+          )}
+          {!sidebarCollapsed && role !== 'admin' && <div className="mb-3 px-1">
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               <span>{goalLabels[role] || 'Progress'}</span>
               <span className="text-slate-700">{goalPercent}%</span>
@@ -490,11 +504,11 @@ function DashboardLayoutFrame({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Search courses and labs"
+              aria-label={role === 'admin' ? 'Search learners and courses' : 'Search courses and labs'}
               className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 hover:text-slate-900 sm:px-3.5"
             >
               <Search size={14} />
-              <span className="hidden sm:inline">Search courses, labs...</span>
+              <span className="hidden sm:inline">{searchPrompt}</span>
               <kbd className="hidden sm:inline rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">⌘K</kbd>
             </button>
           </div>

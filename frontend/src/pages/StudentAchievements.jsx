@@ -62,7 +62,7 @@ function LearningHeatmap({ activityDays }) {
   )
 }
 
-function AchievementRoadmap({ achievements }) {
+function AchievementCollection({ achievements }) {
   if (!achievements.length) {
     return (
       <StudentPageMessage variant="empty" icon={Award} title="Your next badge is waiting">
@@ -71,42 +71,38 @@ function AchievementRoadmap({ achievements }) {
     )
   }
   return (
-    <ol className="achievement-roadmap">
-      {achievements.map((achievement, index) => {
+    <ol className="achievement-collection">
+      {achievements.map((achievement) => {
         const earned = Boolean(achievement.earned_at)
         return (
-          <li key={achievement.code} className="achievement-roadmap-item">
-            <span className={`achievement-roadmap-connector ${earned ? 'is-earned' : ''}`} aria-hidden="true" />
-            <div className={`achievement-badge ${earned ? 'is-earned' : 'is-locked'}`} aria-hidden="true">
-              {earned ? <Award size={21} /> : <LockKeyhole size={18} />}
+          <li key={achievement.code} className={`achievement-collection-card ${earned ? 'is-earned' : 'is-progress'}`}>
+            <div className="achievement-collection-top">
+              <span className={`achievement-collection-emblem ${earned ? 'is-earned' : ''}`} aria-hidden="true">
+                {earned ? <Award size={24} /> : <LockKeyhole size={20} />}
+              </span>
+              <span className={`achievement-collection-status ${earned ? 'is-earned' : ''}`}>
+                {earned ? <><Check size={12} aria-hidden="true" /> Unlocked</> : 'In progress'}
+              </span>
             </div>
-            <article className={`dg-card achievement-roadmap-card ${earned ? 'is-earned' : ''}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-semibold text-slate-900">{achievement.name}</h3>
-                    {earned && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-800">Earned</span>}
-                  </div>
-                  <p className="mt-1 text-sm text-slate-600">{achievement.description}</p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">{achievement.category}</span>
+            <div className="achievement-collection-copy">
+              <p className="achievement-collection-category">{achievement.category}</p>
+              <h3>{achievement.name}</h3>
+              <p>{achievement.description}</p>
+            </div>
+            <div className="achievement-collection-progress">
+              <div className="achievement-collection-progress-label">
+                <span>{achievement.progress} / {achievement.threshold}</span>
+                <strong>{achievement.progress_percent}%</strong>
               </div>
-              <div className="mt-4">
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-600">{achievement.progress} / {achievement.threshold}</span>
-                  <span className="font-semibold text-slate-700">{achievement.progress_percent}%</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${achievement.name} progress`} aria-valuemin={0} aria-valuemax={achievement.threshold} aria-valuenow={achievement.progress}>
-                  <div className={`achievement-progress-fill h-full rounded-full ${earned ? 'is-earned' : ''}`} style={{ width: `${achievement.progress_percent}%` }} />
-                </div>
+              <div className="achievement-collection-progress-track" role="progressbar" aria-label={`${achievement.name} progress`} aria-valuemin={0} aria-valuemax={achievement.threshold} aria-valuenow={achievement.progress}>
+                <span className={`achievement-progress-fill ${earned ? 'is-earned' : ''}`} style={{ width: `${achievement.progress_percent}%` }} />
               </div>
-              {earned && achievement.earned_at && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
-                  <Check size={13} aria-hidden="true" /> Unlocked {new Date(achievement.earned_at).toLocaleDateString()}
-                </p>
-              )}
-              {!earned && <p className="mt-3 text-xs text-slate-500">Goal {index + 1} on your achievement journey</p>}
-            </article>
+            </div>
+            <p className="achievement-collection-footnote">
+              {earned && achievement.earned_at
+                ? `Unlocked ${new Date(achievement.earned_at).toLocaleDateString()}`
+                : `Keep learning to reach ${achievement.threshold}.`}
+            </p>
           </li>
         )
       })}
@@ -227,7 +223,7 @@ export default function StudentAchievements() {
         </StudentPageMessage>
       )}
       {!loading && !error && engagement && (
-        <>
+        <div className="student-achievements-page">
           <section className="achievement-hero dg-hero">
             <div className="achievement-hero-copy">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-100">Your learning journey</p>
@@ -257,14 +253,14 @@ export default function StudentAchievements() {
             </div>
           </section>
 
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="achievement-metric-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: 'Experience points', value: engagement.xp, icon: Sparkles, color: 'blue' },
               { label: 'Current streak', value: `${engagement.current_streak} days`, icon: Flame, color: 'amber' },
               { label: 'Achievements earned', value: `${earnedCount} / ${achievements.length}`, icon: Award, color: 'blue' },
               { label: 'Certificates', value: certificates.filter((item) => item.status === 'issued').length, icon: ShieldCheck, color: 'emerald' },
             ].map(({ label, value, icon: Icon, color }) => (
-              <article key={label} className="dg-card rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
+              <article key={label} className="achievement-metric-card dg-card rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
                 <span className={`achievement-metric-icon is-${color}`}><Icon size={18} aria-hidden="true" /></span>
                 <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
@@ -273,13 +269,13 @@ export default function StudentAchievements() {
           </section>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.75fr)]">
-            <section className="dg-card rounded-2xl border border-slate-200 bg-white p-5">
+            <section className="achievement-collection-panel dg-card rounded-2xl border border-slate-200 bg-white p-5">
               <div className="mb-5">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Achievement journey</p>
                 <h2 className="mt-1 text-lg font-bold text-slate-900">Your milestones</h2>
                 <p className="mt-1 text-sm text-slate-600">Goals and awards are based on activity recorded in your account.</p>
               </div>
-              <AchievementRoadmap achievements={achievements} />
+              <AchievementCollection achievements={achievements} />
             </section>
             <div className="space-y-5">
               <CertificatePreview
@@ -288,7 +284,7 @@ export default function StudentAchievements() {
                 downloading={downloading}
                 error={certificateError}
               />
-              <section className="dg-card rounded-2xl border border-slate-200 bg-white p-5">
+              <section className="achievement-leaderboard dg-card rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Learner leaderboard</p>
@@ -334,7 +330,7 @@ export default function StudentAchievements() {
           </div>
 
           <LearningHeatmap activityDays={activityDays} />
-        </>
+        </div>
       )}
     </StudentPage>
   )

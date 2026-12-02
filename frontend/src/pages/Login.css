@@ -423,7 +423,7 @@
   height: 5px;
   border-radius: 50%;
   background: currentColor;
-  animation: login-redesign-blink 1s infinite;
+  animation: login-redesign-pulse 900ms cubic-bezier(0.35, 0, 0.65, 1) infinite;
 }
 
 .login-redesign-dots i:nth-child(2) {
@@ -434,9 +434,15 @@
   animation-delay: 0.3s;
 }
 
-@keyframes login-redesign-blink {
-  0%, 80%, 100% { opacity: 0.3; }
-  40% { opacity: 1; }
+@keyframes login-redesign-pulse {
+  0%, 60%, 100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
 }
 
 .login-redesign-divider {
