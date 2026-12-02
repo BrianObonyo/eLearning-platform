@@ -1,10 +1,22 @@
-# Optimum ERP LMS
+# Optimum ERP LMS — Coding E-Learning Platform
 
-A web-based coding e-learning platform — LMS + assessment platform in one.
-Structured lessons, an in-browser code editor, daily labs, quizzes, and
-server-enforced module progression.
+A web-based **Coding E-Learning Platform** (Learning Management System + Assessment Platform) built for **Optimum Computer Systems Ltd**. It enables students to learn software development through structured lessons, an in-browser code editor, daily labs, automated coding exercises, quizzes, and server-enforced progression.
 
-```
+> **Learning Cycle:** `Learn → Practice → Submit → Get Assessed → Improve → Progress`
+
+## Core Features & User Roles
+
+- **Three Role-Based Portals**:
+  - **Student**: Enroll in courses, watch video tutorials, practice in the Online Code Editor (JavaScript, Python, HTML, CSS), complete daily labs and quizzes, submit code, files, or GitHub repository links, view grades & instructor feedback, and track progress.
+  - **Instructor**: Build courses, modules, lessons, coding exercises, daily labs, and quizzes; review student submissions, assign grades/feedback, and monitor students falling behind.
+  - **Administrator**: Manage users and roles, oversee courses and enrollments, monitor platform-wide statistics and completion rates, and configure system settings.
+- **Course Hierarchy**: `Course → Modules → Lessons → Activities`
+- **Backend-Enforced Module Locking**: Sequential prerequisite enforcement on both the frontend and Django REST backend so locked modules cannot be bypassed via direct URL or API requests.
+- **Assessments, Deadlines & Attempts**: Automated test scoring, configurable submission attempt limits, and deadline tracking for daily labs (marking overdue labs as `NOT COMPLETED`).
+
+## Repository Layout
+
+```text
 optimum-erp-lms/
 ├── backend/          Django + DRF API, domain apps, and integrated risk engine
 ├── frontend/         React + Vite + Tailwind web app
