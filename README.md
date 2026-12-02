@@ -217,8 +217,3 @@ Project credit: **Brian Otieno Obonyo** and the **attachees, Sep–Dec 2026 coho
   operational notes
 - **[sandbox/README.md](./sandbox/README.md)** — runner isolation and limits
 - **[risk-engine/README.md](./risk-engine/README.md)** — risk model pipeline
-
-## License
-
-This repository does not currently include a `LICENSE` file. Add a license
-before publishing if you want to grant others permission to reuse the code.
