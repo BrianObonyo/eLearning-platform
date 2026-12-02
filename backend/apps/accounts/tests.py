@@ -161,6 +161,29 @@ class RegistrationAndLoginTests(AuthBase):
         self.assertEqual(logout.status_code, status.HTTP_204_NO_CONTENT)
         self.assertEqual(logout.cookies["access_token"]["max-age"], 0)
 
+    def test_me_signals_refresh_when_access_cookie_is_missing_but_refresh_remains(self):
+        self.make_user()
+        login = self.login("verified@example.com")
+        self.assertEqual(login.status_code, status.HTTP_200_OK, login.data)
+
+        self.client.cookies.pop("access_token", None)
+        response = self.client.get(reverse("me"))
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        refreshed = self.client.post(
+            reverse("login-refresh"),
+            {},
+            format="json",
+            HTTP_X_CSRFTOKEN=login.data["csrfToken"],
+        )
+        self.assertEqual(refreshed.status_code, status.HTTP_200_OK, refreshed.data)
+        current_user = self.client.get(reverse("me"))
+        self.assertEqual(current_user.status_code, status.HTTP_200_OK, current_user.data)
+
+    def test_me_returns_no_content_when_no_session_cookies_exist(self):
+        response = self.client.get(reverse("me"))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
     def test_invalid_registration_email_is_rejected(self):
         for email in ("abc", "abc@", "@gmail.com", "abc@gmail"):
             with self.subTest(email=email):

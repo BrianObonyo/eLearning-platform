@@ -32,7 +32,7 @@ from rest_framework_simplejwt.serializers import (
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 
 from .models import AccountAuditEvent, EmailVerificationMethod, ExternalIdentity, Role, User
 from .access import ADMIN, INSTRUCTOR, role_of
@@ -682,9 +682,17 @@ class MeView(APIView):
         )
         return [permission_class()]
 
-    @extend_schema(responses={200: UserSerializer, 204: None})
+    @extend_schema(
+        responses={
+            200: UserSerializer,
+            204: None,
+            401: OpenApiResponse(description="An access session needs refresh."),
+        }
+    )
     def get(self, request):
         if not request.user.is_authenticated:
+            if request.COOKIES.get(REFRESH_COOKIE):
+                raise AuthenticationFailed("The access session has expired.")
             return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(UserSerializer(request.user, context={"request": request}).data)
 

@@ -179,7 +179,10 @@ Revokes the refresh cookie, clears the authentication cookies, and returns
 `204 No Content`.
 
 ### `GET /api/auth/me/` and `PATCH /api/auth/me/` 🔒 — Any
-Returns the logged-in user. A partial update may change `bio`,
+`GET` returns the logged-in user. If no session cookies exist, it returns
+`204 No Content`. If the access cookie is missing but a refresh cookie exists,
+it returns `401` so the client can refresh the session and retry. A partial
+`PATCH` may change `bio`,
 `leaderboard_opt_in`, and (using multipart form data) `profile_photo`.
 The registered name, email, username, and role are read-only.
 
@@ -304,7 +307,10 @@ publicly served.
 
 Lesson resource attachments currently support validated PDF uploads, up to
 50 MB, through `/api/lesson-attachments/`; downloads are authenticated and
-respect the same course/module permissions.
+respect the same course/module permissions. The serialized `download_url`
+includes the `/api/` prefix (for example,
+`/api/lesson-attachments/{id}/download/`); it is an API route, not a public
+media URL.
 
 ### `GET /api/activities/?lesson={id}&activity_type={type}` 🔒 — Any (filtered for students, see below)
 ```json

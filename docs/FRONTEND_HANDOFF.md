@@ -110,7 +110,9 @@ own local secrets and database credentials.
 3. The API client sends cookies and the CSRF token for state-changing requests.
    `POST /auth/login/refresh/` rotates cookies when a session expires.
 4. `POST /auth/logout/` clears the authentication cookies. `GET /auth/me/`
-   returns the current user.
+   returns the current user; if only a refresh cookie remains, it returns
+   `401` so the API client can refresh and retry. With no session cookies it
+   returns `204`.
 
 Roles are `student`, `instructor`, and `admin`. Public registration accepts
 student or instructor and creates an inactive, unapproved account. The user
@@ -163,6 +165,10 @@ to courses that instructor owns.
 
 Unenrolling revokes course access but preserves the student's submissions,
 grades, quiz attempts, and progress records.
+
+The attachment serializer's `download_url` includes the `/api/` prefix.
+When passing it to the shared `api.download()` client (whose base URL already
+includes `/api`), remove that prefix first to avoid requesting `/api/api/...`.
 
 Student lesson/activity reads are filtered by enrollment and module unlocking.
 Locked content is deliberately not made available by calling a detail URL

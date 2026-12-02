@@ -37,7 +37,7 @@ export default function StudentResources() {
     setError('')
     setDownloading(resource.id)
     try {
-      await api.download(resource.download_url, `${resource.title || 'course-resource'}.pdf`)
+      await api.download(resource.download_url.replace(/^\/api/, ''), `${resource.title || 'course-resource'}.pdf`)
     } catch (err) {
       setError(err.message || 'The resource could not be downloaded.')
     } finally {
