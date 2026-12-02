@@ -51,15 +51,9 @@ instructor/admin accounts — see security note below) is at
 ## Database
 
 Microsoft SQL Server is the only supported runtime database. Install ODBC
-Driver 18. **Configuration limitation:** the current
-`backend/config/settings.py` connection uses `Trusted_Connection=yes` and sets
-the database user, password, and port to empty values. The SQL-auth values
-shown in `.env.example` and the setup guides are not currently used to build
-the database connection. Native Windows development therefore requires a
-trusted SQL Server identity; Docker/Linux and SQL-auth deployments need the
-connection settings fixed before following those deployment instructions.
-See the root [DATABASE_SETUP.md](../DATABASE_SETUP.md) for the documented
-setup and migration guidance.
+Driver 18 and configure the `MSSQL_*` connection values in `backend/.env`.
+The database itself must exist before you run Django migrations. See the root
+[DATABASE_SETUP.md](../DATABASE_SETUP.md) for setup and migration guidance.
 
 ## Local certificate signing
 

@@ -2,14 +2,11 @@
 
 Microsoft SQL Server is the only supported database for development and production. Django migrations are provider-neutral and use the custom `config.mssql` backend.
 
-> **Current configuration limitation:** `backend/config/settings.py` currently
-> forces `Trusted_Connection=yes` and leaves the database username, password,
-> and port blank. Although the example environment files and deployment
-> guides list SQL-auth settings, the current connection does not consume those
-> values. Native Windows development needs a trusted SQL Server identity.
-> Docker/Linux and SQL-auth production deployments are not ready until the
-> Django database configuration is updated to support the intended
-> authentication mode.
+The Django database configuration reads the connection values from the
+`MSSQL_*` environment variables in `backend/.env` or `backend/.env.docker`.
+The SQL Server database must exist before running Django migrations. Keep
+credentials and other secrets in the ignored environment files; never commit
+them.
 
 ## Local setup
 

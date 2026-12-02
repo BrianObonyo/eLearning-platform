@@ -1,91 +1,125 @@
 # Optimum ERP LMS — Coding E-Learning Platform
 
-A web-based **Coding E-Learning Platform** (Learning Management System + Assessment Platform) built for **Optimum Computer Systems Ltd**. It enables students to learn software development through structured lessons, an in-browser code editor, daily labs, automated coding exercises, quizzes, and server-enforced progression.
+![Optimum LMS](images/optimum-lms-logo/svg/optimum-lms-horizontal.svg)
 
-> **Learning Cycle:** `Learn → Practice → Submit → Get Assessed → Improve → Progress`
+Optimum ERP LMS is a full-stack learning and assessment platform for software
+development. Learners study structured courses, practice in an in-browser
+code editor, submit work, receive feedback, and progress through backend-
+enforced prerequisites.
 
-## Core Features & User Roles
-
-- **Three Role-Based Portals**:
-  - **Student**: Enroll in courses, watch video tutorials, practice in the Online Code Editor (JavaScript, Python, HTML, CSS), complete daily labs and quizzes, submit code, files, or GitHub repository links, view grades & instructor feedback, and track progress.
-  - **Instructor**: Build courses, modules, lessons, coding exercises, daily labs, and quizzes; review student submissions, assign grades/feedback, and monitor students falling behind.
-  - **Administrator**: Manage users and roles, oversee courses and enrollments, monitor platform-wide statistics and completion rates, and configure system settings.
-- **Course Hierarchy**: `Course → Modules → Lessons → Activities`
-- **Backend-Enforced Module Locking**: Sequential prerequisite enforcement on both the frontend and Django REST backend so locked modules cannot be bypassed via direct URL or API requests.
-- **Assessments, Deadlines & Attempts**: Automated test scoring, configurable submission attempt limits, and deadline tracking for daily labs (marking overdue labs as `NOT COMPLETED`).
+> **Learning cycle:** Learn → Practice → Submit → Get assessed → Improve → Progress
 
 ## Repository Layout
 
 ```text
 optimum-erp-lms/
-├── backend/          Django + DRF API, domain apps, and integrated risk engine
-├── frontend/         React + Vite + Tailwind web app
-├── sandbox/          Isolated code execution service
-├── risk-engine/      Risk model development pipeline and training assets
-├── docs/             API reference, architecture, and frontend handoff
-└── DATABASE_SETUP.md SQL Server setup and migration guidance
+├── backend/                 Django REST API and domain apps
+├── frontend/                React web application
+├── sandbox/                 Isolated code execution service
+├── risk-engine/             Risk model development and training assets
+├── docs/                    API, architecture, and frontend handoff
+├── images/                  Brand assets
+├── docker-compose.yml       Full-stack local container setup
+├── docker-compose.runner.yml
+└── DATABASE_SETUP.md        SQL Server setup and migration guidance
 ```
 
-## Platform features
+## Features
 
-- Student and instructor registration, email verification, and admin approval.
-- Email/password login, with optional Google, Microsoft, and Apple sign-in
-  when provider credentials and origins are configured.
-- Role-specific student, instructor, and admin workspaces. Admin account
-  review includes email verification, approval, suspension, and reactivation.
-- Courses, lessons, quizzes, submissions, grading, progress, and
-  server-enforced module unlocking.
-- Student community discussions, instructor dashboards, allocation
-  recommendations, and early-warning risk insights.
-- Private one-to-one messaging across student, instructor, and admin roles,
-  with read receipts, participant-only presence, PDF attachments, and links.
-- Student profiles with an explicit edit flow for bios, profile photos, and
-  optional leaderboard visibility.
-- A Study Assistant demo with local topic explanations, study-plan tips, and
-  practice questions; it does not use a live AI service.
-- Digitally signed course certificates with public signature verification and
-  revocation checks.
-- Isolated code execution for Python, JavaScript, C, C++, and Java; HTML
-  activities are preview-only. Code execution requires the separate sandbox
-  service and is subject to its resource limits.
+- Separate learner, instructor, and administrator workspaces, with email
+  verification and administrator approval for new learner and instructor accounts.
+- Course authoring and delivery across courses, modules, lessons, and activities.
+  Module prerequisites are enforced by the API, not only by the frontend.
+- Coding activities, daily labs, quizzes, submissions, grading, feedback,
+  deadlines, and configurable attempt limits.
+- A CodeMirror-based editor for Python, JavaScript, HTML, C, C++, and Java.
+  Python, JavaScript, C, C++, and Java run in the separate sandbox; HTML is
+  preview-only.
+- Student community discussions, profiles, achievements, bookmarks, and
+  instructor dashboards.
+- Direct messaging with read receipts, participant-only presence, and PDF
+  attachments.
+- Digitally signed course certificates with public signature verification
+  and revocation checks.
+- Allocation recommendations and early-warning risk insights. The risk model
+  is trained using synthetic labels; treat its predictions as prompts for
+  review, not authoritative outcomes.
+- A Study Assistant demo that generates local topic explanations, study tips,
+  and practice questions in the browser. It does not call a live AI service.
+
+## Technology
+
+| Area | Technology |
+| --- | --- |
+| Frontend | React, Vite, Tailwind CSS, CodeMirror |
+| API | Python, Django, Django REST Framework |
+| Database | Microsoft SQL Server via ODBC Driver 18 |
+| Code execution | Python-based runner in an isolated Linux container |
+| Risk insights | Python machine-learning pipeline |
+| Local orchestration | Docker Compose |
+
+## Requirements
+
+- Python 3.12 or later
+- Node.js 22 and npm
+- Microsoft SQL Server and ODBC Driver 18 for the backend
+- Docker Desktop/Engine with Linux containers for code execution and the full
+  Compose stack
+
+The database is external to Docker Compose. See
+[DATABASE_SETUP.md](./DATABASE_SETUP.md) for database configuration.
 
 ## Quick start (local development)
 
+Create a SQL Server database and install ODBC Driver 18 before starting the
+backend. Copy the backend environment template and replace its example
+database, email, and secret values with your own. In development, verification
+emails are printed in the Django console.
+
 ### macOS / Linux (bash)
 ```bash
-# 1. Backend
+# Backend
 cd backend
-python3 -m venv venv && source venv/bin/activate
+python3 -m venv venv
+source venv/bin/activate
 python3 -m pip install -r requirements.txt
 cp .env.example .env
+python manage.py check
 python manage.py migrate
 python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
+```
 
-# 2. Frontend — in a second terminal
+In a second terminal:
+
+```bash
 cd frontend
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
 
 ### Windows (PowerShell)
 ```powershell
-# 1. Backend
+# Backend
 cd backend
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+python manage.py check
 python manage.py migrate
 python manage.py generate_certificate_signing_keys
 python manage.py createsuperuser
 python manage.py runserver
+```
 
-# 2. Frontend — in a second terminal
+In a second terminal:
+
+```powershell
 cd frontend
-npm install
+npm ci
 Copy-Item .env.example .env.local
 npm run dev
 ```
@@ -98,110 +132,71 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 Then re-run the activate command. This only relaxes the policy for your user account, not
 system-wide.
 
-### Windows (cmd.exe)
-Same as PowerShell above, except activation is:
-```cmd
-venv\Scripts\activate.bat
-```
-and use `copy` instead of `Copy-Item`:
-```cmd
-copy .env.example .env
-```
+The backend API is at **http://localhost:8000/api** and Django admin is at
+**http://localhost:8000/admin**.
 
-## Run the complete app with Docker
+## Code execution
 
-If you want the frontend, API, and isolated code runner to start together, use
-Docker Compose instead of starting `runserver` and Vite in separate terminals:
-
-1. Start Docker Desktop and wait until its engine is ready.
-2. From the repository root, copy `backend/.env.docker.example` to
-   `backend/.env.docker` and set the local Django and SQL Server settings.
-   For SQL Server running on this Windows PC, set `MSSQL_DB_HOST=host.docker.internal`.
-3. Follow the one-time `SANDBOX_TOKEN` setup in [CONTAINERS.md](./CONTAINERS.md),
-   then start the stack:
-
-   ```powershell
-   docker compose up --build -d
-   docker compose ps
-   ```
-
-   The app is at **http://localhost:8080**. After pulling changes that include
-   database migrations, run `docker compose run --rm backend python manage.py migrate`.
-   Stop the containers with `docker compose down`; your SQL Server database is
-   outside Compose and is not removed.
-
-Docker Desktop can be configured to start when you sign in to Windows, but the
-project stack still needs `docker compose up -d` after the engine is ready. Do
-not also run the native Django and Vite servers while using the Compose stack.
-For the native quick start above, Docker is only needed for the separate code
-runner described below.
-
-## Local code runner
-
-The **Run** and **Run tests** buttons require the isolated sandbox service. The
-native Django development server does not start it. Set `SANDBOX_TOKEN` in
-`backend/.env` to a long random secret (do not leave it blank), then, from the
-repository root with Docker running, start the sandbox:
+The backend does not start the code runner. For a native Django development
+server, set a private `SANDBOX_TOKEN` and `SANDBOX_URL=http://localhost:9000`
+in `backend/.env`, then start the Linux runner through Docker:
 
 ```sh
 docker compose --env-file backend/.env -f docker-compose.runner.yml up --build -d
 ```
 
-Keep `SANDBOX_URL=http://localhost:9000` in `backend/.env`. If you changed the
-token while Django was already running, restart `python manage.py runserver`
-so it reads the new value. Without a configured token or a reachable sandbox,
-`POST /api/execute/run/` returns `503 CODE_RUNNER_UNAVAILABLE`.
+The runner is only published on the local machine. Restart Django after
+changing the token so both services use the same value. Without a configured
+token or reachable runner, code execution returns
+`503 CODE_RUNNER_UNAVAILABLE`.
 
-Frontend: `http://localhost:5173`
-Backend API: `http://localhost:8000/api`
-Django admin: `http://localhost:8000/admin`
+## Full stack with Docker Compose
 
-## Local development troubleshooting
+The Compose stack starts the frontend, API, and isolated runner. SQL Server
+remains outside the stack, so your database survives container rebuilds.
+Follow [CONTAINERS.md](./CONTAINERS.md) to create the ignored environment
+files, configure `SANDBOX_TOKEN`, run migrations, and start the stack. The
+development site is available at **http://localhost:8080** and is bound to
+loopback; do not expose this plain-HTTP endpoint publicly.
 
-- If Vite reports a failed hot reload or a missing module after a file was
-  renamed, reload the browser tab. If it persists, stop Vite, then run
-  `npm run dev` from `frontend/`; check the first Vite terminal error and run
-  `npm run build` to confirm the current source compiles.
-- The dashboard notifications endpoint is protected. A `401 Unauthorized`
-  while signed out or after a session expires is expected; sign in again. If
-  it continues during an active session, check that Django is running and that
-  the browser is using the same host for the frontend and its session cookies.
+## Configuration and security
 
-## Database
+- Copy the example environment files and use your own values. Do not commit
+  `.env`, `.env.docker`, passwords, OAuth secrets, or signing keys.
+- Optional Google, Microsoft, and Apple sign-in require provider configuration
+  in both the backend and frontend. `VITE_*` values are included in the
+  browser bundle; never put secrets in frontend variables.
+- In development, email is written to the Django console. Production account
+  verification and password reset require a working SMTP configuration.
+- Production requires real Django secrets, HTTPS origins, allowed-host and
+  CORS settings, SMTP credentials, SQL Server configuration, and persistent
+  certificate-signing keys. See [CONTAINERS.md](./CONTAINERS.md) and
+  [PRODUCTION_DEPLOYMENT.md](./PRODUCTION_DEPLOYMENT.md).
+- The runner is restricted by its container configuration, but deployments
+  that execute untrusted student code should review
+  [sandbox/README.md](./sandbox/README.md) and verify the host's isolation
+  settings.
 
-The backend uses Microsoft SQL Server in every environment. Install ODBC Driver 18 and configure the `MSSQL_*` settings in `backend/.env`; see **[DATABASE_SETUP.md](./DATABASE_SETUP.md)** for local, Docker, production, and existing-data migration steps.
+## Development checks
 
-## Security notes
+From the repository root:
 
-- Newly issued certificates are signed with Ed25519. For a free local demo,
-  `python manage.py generate_certificate_signing_keys` creates a key pair under
-  your user profile (`~/.optimum-lms/keys/`), outside the repository. The
-  private key is unencrypted and must stay private; never commit or share it,
-  and do not regenerate it after certificates have been issued. Each
-  developer's local key is different, so a shared backend must be configured
-  with one persistent key pair. Existing certificates issued before signing
-  was enabled are reported as unsigned. This local file setup is for demos;
-  production should use protected secret/key management. See
-  `backend/README.md` and `docs/API_REFERENCE.md`.
-- Module locking (a student can't access content or submit work for a
-  module they haven't unlocked) is enforced **server-side**, verified by
-  testing direct API access — see `backend/README.md` for what was tested.
-- Public registration supports learner and instructor roles. New accounts
-  must verify their email and receive administrator approval before sign-in.
-  Admin/staff accounts are provisioned through Django admin by a trusted
-  administrator.
-- Login/register are rate-limited (10/minute) against brute-force attempts.
-- HTTPS, HSTS, and secure cookies auto-enable in production
-  (`DJANGO_DEBUG=False`) — see `backend/config/settings.py`.
-- The Study Assistant demo generates replies in the browser and does not send
-  prompts to an external AI provider. Do not add provider credentials to
-  `VITE_*` variables; frontend environment values are public in the browser
-  bundle. Any future live AI integration should keep credentials and provider
-  requests on a protected backend service.
+```sh
+npm run lint
+npm run build
+```
+
+With the backend environment and SQL Server configured, run Django checks and
+tests from `backend/`:
+
+```sh
+python manage.py check
+python manage.py test
+```
 
 ## Project credit
 
-Project credit: **Brian Otieno Obonyo** and **attachees sep-dec 2026 cohort**
+Project credit: **Brian Otieno Obonyo** and the **attachees, Sep–Dec 2026 cohort**.
 
 ## Further reading
 
@@ -214,7 +209,16 @@ Project credit: **Brian Otieno Obonyo** and **attachees sep-dec 2026 cohort**
   code, not written from memory)
 - **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** — system diagrams,
   why the backend is split the way it is, data model, deployment topology
-- `backend/README.md` — implemented backend features and operational
-  follow-up, plus the permission
-  pattern used across every app
-- `DATABASE_SETUP.md` — SQL Server configuration and safe data migration
+- **[DATABASE_SETUP.md](./DATABASE_SETUP.md)** — SQL Server configuration and
+  safe data migration
+- **[CONTAINERS.md](./CONTAINERS.md)** — Docker Compose setup and deployment
+  notes
+- **[backend/README.md](./backend/README.md)** — backend setup, features, and
+  operational notes
+- **[sandbox/README.md](./sandbox/README.md)** — runner isolation and limits
+- **[risk-engine/README.md](./risk-engine/README.md)** — risk model pipeline
+
+## License
+
+This repository does not currently include a `LICENSE` file. Add a license
+before publishing if you want to grant others permission to reuse the code.
