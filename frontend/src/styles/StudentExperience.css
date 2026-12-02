@@ -33,24 +33,6 @@
   font-size: 13px;
 }
 
-.student-dashboard-heading {
-  padding: 2px 2px 4px;
-}
-
-.student-dashboard-heading h1 {
-  color: #10254a;
-  font-size: clamp(27px, 3vw, 36px);
-  font-weight: 760;
-  letter-spacing: -.045em;
-  line-height: 1.1;
-}
-
-.student-dashboard-heading > div > p:first-child {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .15em;
-}
-
 .student-dashboard-path-teaser {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(180px, .75fr) auto;
@@ -1065,7 +1047,6 @@
 }
 
 :root[data-theme='dark'] .student-page-header h1,
-:root[data-theme='dark'] .student-dashboard-heading h1,
 :root[data-theme='dark'] .student-dashboard-path-copy h2,
 :root[data-theme='dark'] .student-experience-panel-heading h2,
 :root[data-theme='dark'] .student-resource-library-copy h2,

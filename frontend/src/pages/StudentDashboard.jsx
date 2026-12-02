@@ -188,27 +188,35 @@ export default function StudentDashboard() {
       </Helmet>
 
       <div className="student-dashboard space-y-6" data-role="student">
-        <header className="student-dashboard-heading flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="student-dashboard-eyebrow text-xs font-semibold uppercase tracking-[0.16em] text-accent-teal">Learning overview</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">Your learning</h1>
-            <p className="mt-1.5 text-sm text-slate-600">A clear view of your courses, progress, and what to do next.</p>
-            <p className="mt-1 text-xs text-slate-500">Last recorded learning activity: {formatLastActivity(data?.last_activity_at)}</p>
+        <header className="student-overview-header">
+          <div className="student-overview-heading-copy">
+            <p className="student-overview-eyebrow"><span>LEARNING OVERVIEW</span><span className="student-overview-eyebrow-line" /></p>
+            <h1>
+              {greetingForHour(new Date().getHours())},{' '}
+              <strong>{greetingName(auth)}</strong>
+              <span className="student-overview-wave" aria-hidden="true">👋</span>
+            </h1>
+            <p>Your next step is ready. Make today count, one milestone at a time.</p>
           </div>
-          {courses.length > 1 && (
-            <label className="grid gap-1 text-xs font-semibold text-slate-600">
-              Current course
-              <select
-                value={course?.course_id || ''}
-                onChange={(event) => setSelectedCourseId(Number(event.target.value))}
-                className="min-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 lms-focus-ring"
-              >
-                {courses.map((item) => (
-                  <option key={item.course_id} value={item.course_id}>{item.course_title}</option>
-                ))}
-              </select>
-            </label>
-          )}
+          <div className="student-overview-tools">
+            {courses.length > 1 && (
+              <label className="student-overview-course-select">
+                <span>Current course</span>
+                <select
+                  value={course?.course_id || ''}
+                  onChange={(event) => setSelectedCourseId(Number(event.target.value))}
+                >
+                  {courses.map((item) => (
+                    <option key={item.course_id} value={item.course_id}>{item.course_title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="student-overview-last-active">
+              <span className="student-overview-last-active-icon"><Clock3 size={15} aria-hidden="true" /></span>
+              <span><small>LAST ACTIVE</small><strong>{formatLastActivity(data?.last_activity_at)}</strong></span>
+            </div>
+          </div>
         </header>
 
         {loading && (
@@ -263,87 +271,82 @@ export default function StudentDashboard() {
 
         {!loading && !error && course && (
           <>
-            <section className="dg-hero student-learning-hero flex flex-col gap-6 p-6 text-white md:flex-row md:items-center md:justify-between sm:p-8">
-              <div className="student-welcome-copy min-w-0">
-                <p className="student-welcome-label inline-flex items-center gap-2">
-                  <BookOpen size={14} aria-hidden="true" />
-                  YOUR LEARNING SPACE
-                </p>
-                <p className="student-greeting-line mt-3">
-                  {greetingForHour(new Date().getHours())},{' '}
-                  <span className="student-greeting-name">{greetingName(auth)}</span>
-                  <span className="student-greeting-wave" aria-hidden="true">👋</span>
-                </p>
-                <p className="student-course-label mt-5">PICK UP WHERE YOU LEFT OFF</p>
-                <h2 className="mt-1 text-2xl font-bold text-white">{course.course_title}</h2>
+            <section className="student-overview-hero">
+              <div className="student-overview-course">
+                <div className="student-overview-course-status">
+                  <span><BookOpen size={14} aria-hidden="true" /> COURSE IN PROGRESS</span>
+                  <span className="student-overview-course-sparkle" aria-hidden="true">✦</span>
+                </div>
+                <p className="student-overview-course-kicker">PICK UP WHERE YOU LEFT OFF</p>
+                <h2>{course.course_title}</h2>
                 {course.current_module ? (
-                  <p className="student-current-module mt-2 text-sm text-blue-100">
-                    <span className="student-current-module-dot" aria-hidden="true" />
-                    Up next: <span className="font-semibold text-white">{course.current_module}</span>
-                    {course.current_lesson_title ? ` · ${course.current_lesson_title}` : ''}
-                  </p>
+                  <div className="student-overview-next-step">
+                    <span className="student-overview-next-icon"><ArrowRight size={16} aria-hidden="true" /></span>
+                    <span><small>UP NEXT</small><strong>{course.current_module}</strong>
+                      {course.current_lesson_title && <em>{course.current_lesson_title}</em>}
+                    </span>
+                  </div>
                 ) : (
-                  <p className="student-course-complete mt-2 text-sm text-blue-100">All available modules are complete. Brilliant work.</p>
+                  <div className="student-overview-next-step is-complete">
+                    <span className="student-overview-next-icon"><CheckCircle2 size={16} aria-hidden="true" /></span>
+                    <span><small>COURSE COMPLETE</small><strong>Every available module is complete.</strong></span>
+                  </div>
                 )}
                 <button
                   type="button"
                   onClick={resumeLearning}
-                  className="dg-resume-button mt-5 inline-flex items-center gap-2 rounded-lg bg-accent-teal px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-accent-teal-hover lms-focus-ring"
+                  className="student-overview-resume lms-focus-ring"
                 >
                   {course.current_lesson_id ? 'Resume learning' : 'View course'}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="student-hero-summary w-full shrink-0 md:max-w-72">
-                <div className="student-course-progress flex items-center gap-4" aria-label={`${courseProgressPercent}% of modules complete`}>
-                  <span className="student-progress-ring" aria-hidden="true">
+              <aside className="student-overview-insights">
+                <div className="student-overview-progress-panel" role="group" aria-label={`${courseProgressPercent}% of modules complete`}>
+                  <div className="student-overview-panel-heading">
+                    <span>Course progress</span>
+                    <small>{completedModules} / {modules.length} modules</small>
+                  </div>
+                  <div className="student-overview-progress-main">
+                    <span className="student-overview-progress-ring" aria-hidden="true">
                     <svg viewBox="0 0 76 76">
-                      <circle className="student-progress-ring-track" cx="38" cy="38" r="30" />
+                      <circle className="student-overview-ring-track" cx="38" cy="38" r="30" />
                       <circle
-                        className="student-progress-ring-value"
+                        className="student-overview-ring-value"
                         cx="38"
                         cy="38"
                         r="30"
                         style={{ strokeDashoffset: `${188.5 * (1 - courseProgressPercent / 100)}` }}
                       />
                     </svg>
-                    <span><strong>{courseProgressPercent}%</strong><small>complete</small></span>
-                  </span>
-                  <span className="min-w-0">
-                    <strong className="student-course-progress-title block text-sm text-white">Course progress</strong>
-                    <span className="student-course-progress-detail mt-1 block text-xs text-blue-100">{completedModules} of {modules.length} modules complete</span>
-                    <span className="student-course-progress-track mt-3 block h-1.5 overflow-hidden rounded-full bg-blue-950/40">
-                      <span className="student-course-progress-fill dg-progress-fill block h-full rounded-full bg-white" style={{ width: `${courseProgressPercent}%` }} />
+                      <span><strong>{courseProgressPercent}%</strong><small>complete</small></span>
                     </span>
-                  </span>
+                    <span className="student-overview-progress-copy">
+                      <strong>{courseProgressPercent === 100 ? 'Path completed' : 'You’re building momentum'}</strong>
+                      <small>{modules.length - completedModules} milestones left in this course</small>
+                    </span>
+                  </div>
+                  <div className="student-overview-progress-track" role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={courseProgressPercent}>
+                    <span style={{ width: `${courseProgressPercent}%` }} />
+                  </div>
                 </div>
                 {engagement && (
-                  <div className="student-next-reward mt-4" aria-label={`${engagement.xp} XP earned, ${engagement.xp_to_next_reward} XP to next reward`}>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-100">
-                        <Trophy size={14} aria-hidden="true" />
-                        Next reward
-                      </span>
-                      <span className="text-xs font-semibold text-blue-100">At {engagement.next_reward_at} XP</span>
+                  <div className="student-overview-reward" role="group" aria-label={`${engagement.xp} XP earned, ${engagement.xp_to_next_reward} XP to next reward`}>
+                    <div className="student-overview-reward-heading">
+                      <span className="student-overview-reward-icon"><Trophy size={15} aria-hidden="true" /></span>
+                      <span><small>NEXT REWARD</small><strong>{engagement.next_reward_at} XP milestone</strong></span>
                     </div>
-                    <div className="mt-1 flex items-baseline justify-between gap-3">
-                      <span className="text-lg font-bold leading-none text-white">{engagement.xp.toLocaleString()} <span className="text-xs font-semibold text-blue-100">XP earned</span></span>
-                      <span className="shrink-0 text-xs font-bold text-white">{engagement.xp_to_next_reward} XP to go</span>
+                    <div className="student-overview-reward-totals">
+                      <strong>{engagement.xp.toLocaleString()} <small>XP earned</small></strong>
+                      <span>{engagement.xp_to_next_reward} XP to go</span>
                     </div>
-                    <div
-                      className="student-next-reward-progress-track mt-2 h-1.5 overflow-hidden rounded-full bg-white/20"
-                      role="progressbar"
-                      aria-label="Progress toward next XP reward"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={rewardProgressPercent}
-                    >
-                      <div className="student-next-reward-progress-fill h-full" style={{ width: `${rewardProgressPercent}%` }} />
+                    <div className="student-overview-reward-track" role="progressbar" aria-label="Progress toward next XP reward" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rewardProgressPercent}>
+                      <span style={{ width: `${rewardProgressPercent}%` }} />
                     </div>
                   </div>
                 )}
-              </div>
+              </aside>
             </section>
 
             <section className="student-dashboard-snapshot grid gap-3 sm:grid-cols-3" aria-label="Learning at a glance">
