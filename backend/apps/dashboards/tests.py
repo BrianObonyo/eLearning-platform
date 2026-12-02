@@ -12,7 +12,7 @@ from apps.enrollment.models import Enrollment
 from apps.progress.models import ActivityCompletion
 from apps.quizzes.models import Quiz, QuizAttempt
 from apps.dashboards.models import PerformanceSnapshot
-from apps.submissions.models import Submission
+from apps.submissions.models import Submission, SubmissionStatus
 
 User = get_user_model()
 
@@ -161,6 +161,75 @@ class PerformanceSnapshotTests(TestCase):
         self.assertIsNotNone(snapshot)
         self.assertGreater(snapshot.quiz_avg, 0)
         self.assertGreaterEqual(snapshot.completion_rate, 0)
+
+
+class AdminDashboardAnalyticsTests(TestCase):
+    def test_admin_dashboard_returns_course_enrollment_and_submission_insights(self):
+        admin = User.objects.create_user(
+            username="analytics-admin",
+            email="analytics-admin@example.com",
+            password="Pass123!",
+            role="admin",
+        )
+        instructor = User.objects.create_user(
+            username="analytics-instructor",
+            email="analytics-instructor@example.com",
+            password="Pass123!",
+            role="instructor",
+        )
+        student = User.objects.create_user(
+            username="analytics-student",
+            email="analytics-student@example.com",
+            password="Pass123!",
+            role="student",
+        )
+        inactive_student = User.objects.create_user(
+            username="analytics-inactive-student",
+            email="analytics-inactive-student@example.com",
+            password="Pass123!",
+            role="student",
+        )
+        course = Course.objects.create(title="Python foundations", instructor=instructor)
+        Enrollment.objects.create(student=student, course=course)
+        Enrollment.objects.create(
+            student=inactive_student,
+            course=course,
+            is_active=False,
+        )
+        module = Module.objects.create(course=course, title="Basics", order=1)
+        lesson = Lesson.objects.create(module=module, title="Variables", order=1)
+        activity = Activity.objects.create(
+            lesson=lesson,
+            activity_type=ActivityType.ASSIGNMENT,
+            title="First program",
+        )
+        Submission.objects.create(
+            student=student,
+            activity=activity,
+            status=SubmissionStatus.SUBMITTED,
+        )
+        Submission.objects.create(
+            student=inactive_student,
+            activity=activity,
+            status=SubmissionStatus.GRADED,
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=admin)
+        response = client.get("/api/dashboard/admin/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["enrollments_by_month"]), 6)
+        self.assertEqual(sum(item["count"] for item in response.data["enrollments_by_month"]), 2)
+        self.assertEqual(response.data["top_courses"][0]["title"], course.title)
+        self.assertEqual(response.data["top_courses"][0]["active_enrollments"], 1)
+        submission_counts = {
+            item["status"]: item["count"]
+            for item in response.data["submission_status_counts"]
+        }
+        self.assertEqual(submission_counts[SubmissionStatus.SUBMITTED], 1)
+        self.assertEqual(submission_counts[SubmissionStatus.GRADED], 1)
+        self.assertTrue(any(item["kind"] == "submission" for item in response.data["recent_activity"]))
 
 
 class AdminDashboardStudentListTests(TestCase):

@@ -2,11 +2,12 @@
 Dashboard endpoints — read-only aggregation over data owned by other apps.
 Matches brief sections 13, 14, 15 field-for-field.
 """
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
+from django.db.models.functions import TruncMonth
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -426,6 +427,130 @@ class InstructorDashboardView(APIView):
         })
 
 
+def admin_dashboard_analytics():
+    current_month = timezone.localdate().replace(day=1)
+    month_index = current_month.year * 12 + current_month.month - 1
+    month_starts = []
+    for offset in range(5, -1, -1):
+        year, month_index_zero_based = divmod(month_index - offset, 12)
+        month_starts.append(date(year, month_index_zero_based + 1, 1))
+
+    end_year, end_month_zero_based = divmod(month_index + 1, 12)
+    month_end = date(end_year, end_month_zero_based + 1, 1)
+    enrollment_counts = {
+        (row["month"].year, row["month"].month): row["count"]
+        for row in Enrollment.objects.filter(
+            enrolled_at__date__gte=month_starts[0],
+            enrolled_at__date__lt=month_end,
+        )
+        .annotate(month=TruncMonth("enrolled_at"))
+        .values("month")
+        .annotate(count=Count("id"))
+    }
+    enrollments_by_month = [
+        {
+            "label": month_start.strftime("%b"),
+            "count": enrollment_counts.get((month_start.year, month_start.month), 0),
+        }
+        for month_start in month_starts
+    ]
+
+    top_courses = [
+        {
+            "course_id": course.id,
+            "title": course.title,
+            "instructor": course.instructor.get_full_name() or course.instructor.username,
+            "status": course.status,
+            "active_enrollments": course.active_enrollment_count,
+        }
+        for course in Course.objects.select_related("instructor")
+        .annotate(
+            active_enrollment_count=Count(
+                "enrollments",
+                filter=Q(enrollments__is_active=True),
+            )
+        )
+        .order_by("-active_enrollment_count", "title")[:5]
+    ]
+
+    submission_counts = dict(
+        Submission.objects.values("status")
+        .annotate(count=Count("id"))
+        .values_list("status", "count")
+    )
+    submission_status_counts = [
+        {
+            "status": submission_status,
+            "label": label,
+            "count": submission_counts.get(submission_status, 0),
+        }
+        for submission_status, label in SubmissionStatus.choices
+    ]
+
+    recent_activity = []
+    for enrollment in Enrollment.objects.select_related(
+        "student", "course"
+    ).order_by("-enrolled_at")[:5]:
+        student_name = enrollment.student.get_full_name() or enrollment.student.username
+        recent_activity.append({
+            "id": f"enrollment-{enrollment.id}",
+            "kind": "enrollment",
+            "title": "New enrollment",
+            "description": f"{student_name} enrolled in {enrollment.course.title}",
+            "occurred_at": enrollment.enrolled_at,
+        })
+
+    for submission in Submission.objects.select_related(
+        "student", "activity__lesson__module__course"
+    ).order_by("-submitted_at")[:5]:
+        student_name = submission.student.get_full_name() or submission.student.username
+        course = submission.activity.lesson.module.course
+        recent_activity.append({
+            "id": f"submission-{submission.id}",
+            "kind": "submission",
+            "title": "Work submitted",
+            "description": f"{student_name} submitted {submission.activity.title} for {course.title}",
+            "occurred_at": submission.submitted_at,
+        })
+
+    for course in Course.objects.select_related("instructor").order_by("-created_at")[:3]:
+        instructor_name = course.instructor.get_full_name() or course.instructor.username
+        recent_activity.append({
+            "id": f"course-{course.id}",
+            "kind": "course",
+            "title": "Course created",
+            "description": f"{course.title} - {instructor_name}",
+            "occurred_at": course.created_at,
+        })
+
+    for event in AccountAuditEvent.objects.select_related(
+        "actor", "target"
+    ).order_by("-created_at")[:5]:
+        target_name = event.target.get_full_name() or event.target.username
+        actor_name = "System"
+        if event.actor:
+            actor_name = event.actor.get_full_name() or event.actor.username
+        recent_activity.append({
+            "id": f"account-{event.id}",
+            "kind": "account",
+            "title": event.get_action_display(),
+            "description": f"{target_name} - by {actor_name}",
+            "occurred_at": event.created_at,
+        })
+
+    recent_activity.sort(key=lambda item: item["occurred_at"], reverse=True)
+
+    return {
+        "enrollments_by_month": enrollments_by_month,
+        "top_courses": top_courses,
+        "submission_status_counts": submission_status_counts,
+        "recent_activity": [
+            {**item, "occurred_at": item["occurred_at"].isoformat()}
+            for item in recent_activity[:8]
+        ],
+    }
+
+
 @method_decorator(never_cache, name="dispatch")
 class AdminDashboardView(APIView):
     """
@@ -444,6 +569,45 @@ class AdminDashboardView(APIView):
                 "active_enrollments": serializers.IntegerField(),
                 "pending_submissions": serializers.IntegerField(),
                 "pending_learner_approval_count": serializers.IntegerField(),
+                "enrollments_by_month": inline_serializer(
+                    name="AdminEnrollmentMonth",
+                    many=True,
+                    fields={
+                        "label": serializers.CharField(),
+                        "count": serializers.IntegerField(),
+                    },
+                ),
+                "top_courses": inline_serializer(
+                    name="AdminTopCourse",
+                    many=True,
+                    fields={
+                        "course_id": serializers.IntegerField(),
+                        "title": serializers.CharField(),
+                        "instructor": serializers.CharField(),
+                        "status": serializers.CharField(),
+                        "active_enrollments": serializers.IntegerField(),
+                    },
+                ),
+                "submission_status_counts": inline_serializer(
+                    name="AdminSubmissionStatusCount",
+                    many=True,
+                    fields={
+                        "status": serializers.CharField(),
+                        "label": serializers.CharField(),
+                        "count": serializers.IntegerField(),
+                    },
+                ),
+                "recent_activity": inline_serializer(
+                    name="AdminRecentActivity",
+                    many=True,
+                    fields={
+                        "id": serializers.CharField(),
+                        "kind": serializers.CharField(),
+                        "title": serializers.CharField(),
+                        "description": serializers.CharField(),
+                        "occurred_at": serializers.DateTimeField(),
+                    },
+                ),
                 "registered_students": inline_serializer(
                     name="AdminRegisteredStudent",
                     many=True,
@@ -461,6 +625,8 @@ class AdminDashboardView(APIView):
                                 "title": serializers.CharField(),
                             },
                         ),
+                    },
+                ),
                         "pending_learner_approvals": inline_serializer(
                             name="AdminPendingLearnerApproval",
                             many=True,
@@ -473,23 +639,23 @@ class AdminDashboardView(APIView):
                                 "date_joined": serializers.DateTimeField(),
                             },
                         ),
-                    },
-                ),
             },
         )
     )
     def get(self, request):
         students = User.objects.filter(
             role="student", is_approved=True, is_active=True
-        ).order_by("username")
+        ).order_by("username").prefetch_related(
+            Prefetch(
+                "enrollments",
+                queryset=Enrollment.objects.filter(is_active=True)
+                .select_related("course")
+                .order_by("course__title"),
+                to_attr="active_enrollments",
+            )
+        )
         registered_students = []
         for student in students:
-            enrolled_courses = list(
-                student.enrollments.filter(is_active=True)
-                .select_related("course").order_by("course__title").values(
-                    "course_id", "course__title"
-                )
-            )
             registered_students.append({
                 "id": student.id,
                 "username": student.username,
@@ -497,8 +663,8 @@ class AdminDashboardView(APIView):
                 "email": student.email,
                 "profile_photo": student_profile_photo_path(student),
                 "enrolled_courses": [
-                    {"id": row["course_id"], "title": row["course__title"]}
-                    for row in enrolled_courses
+                    {"id": enrollment.course_id, "title": enrollment.course.title}
+                    for enrollment in student.active_enrollments
                 ],
             })
 
@@ -512,6 +678,7 @@ class AdminDashboardView(APIView):
             "total_courses": Course.objects.count(),
             "active_enrollments": Enrollment.objects.filter(is_active=True).count(),
             "pending_submissions": Submission.objects.filter(status=SubmissionStatus.SUBMITTED).count(),
+            **admin_dashboard_analytics(),
             "registered_students": registered_students,
             "pending_learner_approvals": [
                 {

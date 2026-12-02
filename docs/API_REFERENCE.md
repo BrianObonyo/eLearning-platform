@@ -848,6 +848,28 @@ days. See `backend/README.md` for the scaling caveat on this query.
   "total_students": 128, "total_instructors": 6, "total_courses": 4,
   "active_enrollments": 340, "pending_submissions": 22,
   "pending_learner_approval_count": 1,
+  "enrollments_by_month": [
+    { "label": "Jan", "count": 24 }, { "label": "Feb", "count": 31 }
+  ],
+  "top_courses": [
+    {
+      "course_id": 4, "title": "Python Basics", "instructor": "A. Instructor",
+      "status": "published", "active_enrollments": 82
+    }
+  ],
+  "submission_status_counts": [
+    { "status": "submitted", "label": "Submitted", "count": 22 },
+    { "status": "graded", "label": "Graded", "count": 113 },
+    { "status": "not_completed", "label": "Not Completed", "count": 5 }
+  ],
+  "recent_activity": [
+    {
+      "id": "submission-42", "kind": "submission", "title": "Work submitted",
+      "description": "Learner submitted Lab 1 for Python Basics",
+      "occurred_at": "2026-12-02T10:30:00Z"
+    }
+  ],
+  "registered_students": [],
   "pending_learner_approvals": [
     {
       "id": 15, "username": "bkimani", "full_name": "Brian Kimani",
